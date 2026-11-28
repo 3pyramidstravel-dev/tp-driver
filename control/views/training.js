@@ -6,7 +6,7 @@
   'use strict';
   const { esc } = TP;
   const st = { list: null, unsub: null };
-  const PHRASES = 17;
+  const PHRASES = (TP.trainingContent && TP.trainingContent.PHRASES.length) || 17;
 
   function sub() {
     if (st.unsub) return;
@@ -34,14 +34,30 @@
   function aymanCard() {
     const i = Math.floor(TP.now() / 86400000) % AYMAN.length, a = AYMAN[i];
     return `<section class="card"><div class="card-head"><h3>💡 رسالة كريم لمحمد أيمن النهارده</h3></div>
-      <p style="margin:6px 0"><b>فكرة:</b> ${esc(a[0])}</p><p class="small" style="margin:6px 0">💪 ${esc(a[1])}</p></section>`;
+      <p style="margin:6px 0">يا أستاذ محمد، ساعدني. هدفنا إحنا الاتنين نرفع قيمة الشركة ومستوى الكباتن، وانت أكتر واحد فاهم التدريب.</p>
+      <p style="margin:6px 0"><b>فكرة:</b> ${esc(a[0])}</p><p class="small" style="margin:6px 0">💪 ${esc(a[1])}</p>
+      <button class="btn btn-primary" type="button" data-kreply="${esc('✅ بخصوص فكرة النهارده (' + a[0] + '): ')}">✅ رد على كريم: نفّذت إيه؟</button></section>`;
+  }
+
+
+  function contentCard() {
+    const C = TP.trainingContent; if (!C) return '';
+    const L = C.LESSONS.map(l => `<li><b>${esc(l.part)} · ${esc(l.t)}</b><div class="small">${esc(l.b)}</div></li>`).join('');
+    const Q = arr => arr.map(q => `<li>${esc(q.q)}<div class="small muted">${q.o.map((o, i) => (i === q.a ? '✅ ' : '◻️ ') + esc(o)).join(' · ')}</div></li>`).join('');
+    return `<section class="card"><details><summary><b>📚 محتوى التدريب كامل (الدروس والأسئلة والجمل)</b></summary>
+      <p class="small" style="margin:8px 0">ده نفس اللي الكباتن بيشوفوه في التطبيق. يا أستاذ محمد، انت اللي كنت بتدرّبهم، فراجعه معايا وقولي تعدّل إيه.</p>
+      <h4>الدروس</h4><ol>${L}</ol>
+      <h4>أسئلة بعد كل جزء</h4><ol>${Q(Object.values(C.CHECKS))}</ol>
+      <h4>الاختبار النهائي (${C.FINAL.length} أسئلة)</h4><ol>${Q(C.FINAL)}</ol>
+      <h4>جمل الإنجليزي (جملة كل يومين)</h4><ol>${C.PHRASES.map(p => `<li>${esc(p[0])} — ${esc(p[2])}</li>`).join('')}</ol>
+      <button class="btn" type="button" data-kreply="اقتراح تعديل في التدريب: ">💬 اقترح تعديل لكريم</button></details></section>`;
   }
 
   function render(root) {
     sub();
     if (!st.list) { root.innerHTML = '<section class="card"><p class="muted">بيحمّل…</p></section>'; return; }
     const passed = st.list.filter(t => t.quiz && t.quiz.passed).length;
-    root.innerHTML = aymanCard() + `<section class="card">
+    root.innerHTML = aymanCard() + contentCard() + `<section class="card">
       <div class="card-head"><h3>تدريب كباتن السياحة</h3><span class="st ${passed === st.list.length && passed ? 'st-ok' : 'st-warn'}">${passed} معتمد من ${st.list.length}</span></div>
       <p class="small muted" style="margin-bottom:10px">كريم بيدرّب الكباتن من تبويب "التدريب" في تطبيق السواق، وبيديهم جملة إنجليزي جديدة كل يومين.</p>
       ${st.list.length ? st.list.map(t => {
@@ -53,6 +69,7 @@
             · 🗣️ حفظ ${n} من ${PHRASES} جملة · آخر نشاط ${esc(t.at ? TP.ago(t.at) : '—')}</p></div>`;
       }).join('') : '<p class="muted">لسه مفيش كابتن فتح التدريب.</p>'}
     </section>`;
+    root.querySelectorAll('[data-kreply]').forEach(b => b.onclick = () => { try { sessionStorage.setItem('kDraft', b.dataset.kreply); } catch (e) {} location.hash = '#/karimchat'; });
     TP.hydrateIcons && TP.hydrateIcons(root);
   }
 
