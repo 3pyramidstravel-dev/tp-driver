@@ -1,0 +1,24 @@
+# Daily encrypted Firestore backup (agreed 29 Nov). Free. Uses the FIREBASE_SA secret already in the repo; skips if missing.
+name: Daily encrypted backup
+
+on:
+  schedule:
+    - cron: '41 0 * * *'
+  workflow_dispatch:
+
+concurrency: { group: backup, cancel-in-progress: false }
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: backend }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Back up and encrypt
+        env: { FIREBASE_SA: '${{ secrets.FIREBASE_SA }}' }
+        run: node backend/backup.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: firestore-backup, path: backup/*.enc, retention-days: 30, if-no-files-found: ignore }
