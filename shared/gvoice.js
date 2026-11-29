@@ -87,12 +87,14 @@
     if (ids.every(i => mem[i])) return playAll(ids.map(i => mem[i]));
     let done = false;
     const p = makeAll(text, opt.lang).then(b => { if (b && !done) { done = true; playAll(b); } else if (!b && !done) { done = true; if (opt.lang !== 'en') phone.speak(text, Object.assign({}, opt, { force: true })); } });
-    if (opt.urgent) setTimeout(() => { if (!done) { done = true; phone.speak(text, Object.assign({}, opt, { force: true })); } }, 1200);
+    if (opt.urgent) setTimeout(() => { if (!done) { done = true; phone.speak(text, Object.assign({}, opt, { force: true })); } }, 2500);
     return !!p;
   }
 
   TP.voice.speak = (text, opt) => speak(text, opt);
-  TP.voice.say = (key, vars, opt) => speak(TP.i18n ? TP.i18n.t('ar', key, vars) : '', Object.assign({ urgent: true }, opt || {}));
+  // only real trip alerts may fall back to the phone voice for speed; greetings and encouragement wait for Karim's voice
+  const URGENT = new Set(['vNew', 'vSoon', 'vWatch']);
+  TP.voice.say = (key, vars, opt) => speak(TP.i18n ? TP.i18n.t('ar', key, vars) : '', Object.assign({ urgent: URGENT.has(key) }, opt || {}));
   TP.voice.natural = speak;
   TP.voice.stopAll = stop;
   /** sayWait(text): speaks with the natural voice and resolves when it has finished (for the voice call). */
