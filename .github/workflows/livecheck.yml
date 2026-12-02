@@ -5,4 +5,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          for u in https://three-pyramids-d8ce7-default-rtdb.firebaseio.com https://three-pyramids-d8ce7-default-rtdb.europe-west1.firebasedatabase.app https://three-pyramids-d8ce7-default-rtdb.asia-southeast1.firebasedatabase.app https://three-pyramids-d8ce7.firebaseio.com; do echo "$u => $(curl -s -m 10 $u/.json?shallow=true | tr -d "\n" | head -c 200)"; done
+          for u in https://three-pyramids-d8ce7-default-rtdb.firebaseio.com/pos/zz https://three-pyramids-d8ce7-default-rtdb.firebaseio.com; do echo "$u => $(curl -s -m 10 $u.json | tr -d "\n" | head -c 200)"; done
