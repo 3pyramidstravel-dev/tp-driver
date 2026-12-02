@@ -313,7 +313,7 @@
    */
   function liveTick() {
     const fix = st.fix; if (!fix || fix.acc > 200) return;
-    const now = TP.now(), every = Math.max(15, Number(st.settings.liveEverySec) || 60) * 1000, targets = [];
+    const now = TP.now(), every = Math.min(30, Math.max(15, Number(st.settings.liveEverySec) || 30)) * 1000, targets = [];
     todayEntries().forEach(en => {
       if (en.replaced) return;
       if (st.dayOff.some(o => o.day === en.day && (o.factoryId === 'all' || o.factoryId === en.line.factoryId))) return;   // holiday / cancelled day
@@ -1067,7 +1067,7 @@
     st.tab = 'missions'; render();
   }
   // live trip (agreed 2 Dec): keep the screen on while a customer can see the car; if the captain leaves the app, remind him
-  const onTrip = () => { const dk = TP.dayKey(TP.now()); return Object.values(st.track || {}).some(t => t && t.day === dk && ['near', 'arrived', 'picked'].includes(t.st) && (!t.driverId || t.driverId === me())); };
+  const onTrip = () => { const dk = TP.dayKey(TP.now()); return Object.values(st.track || {}).some(t => t && t.day === dk && ['near', 'arrived', 'picked'].includes(t.st) && (!t.driverId || t.driverId === me())) || allMissions().some(m => m.day === dk && m.status === 'active'); };
   let wl = null;
   async function keepAwake() {
     const need = onTrip() && !document.hidden;
@@ -1077,6 +1077,19 @@
     } catch (e) { wl = null; }
   }
   setInterval(keepAwake, 15000);
+  // GPS watchdog (2 Dec): phones silently stop the GPS stream after the screen dims or the app was in the back —
+  // during a trip, if no fresh fix for 20 s, restart it and ask for one now, so the customer's car keeps moving
+  function gpsKick() {
+    if (!navigator.geolocation) return;
+    if (watchId !== null) { try { navigator.geolocation.clearWatch(watchId); } catch (e) { /* gone */ } watchId = null; }
+    startGps();
+    navigator.geolocation.getCurrentPosition(p => {
+      st.fix = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy || 9999, t: Date.now() };
+      st.gps = 'ok'; liveTick();
+    }, () => {}, { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
+  }
+  setInterval(() => { if (onTrip() && !document.hidden && (!st.fix || Date.now() - st.fix.t > 20000)) gpsKick(); }, 15000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && onTrip()) gpsKick(); });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) { keepAwake(); return; }
     if (!onTrip()) return;
