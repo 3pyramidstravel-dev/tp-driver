@@ -342,6 +342,17 @@
       st.live[c.h] = { at: now, lat: fix.lat, lng: fix.lng, min };
       TP.fb.set('live/' + c.h, { driverId: me(), day, pos: { lat: Math.round(fix.lat * 1e5) / 1e5, lng: Math.round(fix.lng * 1e5) / 1e5, at: now }, eta: min ? now + min * 60000 : null, at: now }).catch(() => {});
     });
+    // on board (agreed 2 Dec): the customer's link keeps showing the car like Uber until the drop — every 30 s
+    // or when it moved; "وصّلت" / the end of the trip clears the place (custStatus), so nobody follows the captain after
+    const ride = Math.min(every, 30000), dk = TP.dayKey(now);
+    Object.keys(st.track).forEach(h => {
+      const t = st.track[h]; if (!t || t.st !== 'picked' || t.day !== dk || (t.driverId && t.driverId !== me())) return;
+      const last = st.live[h];
+      if (last && now - last.at < ride) return;
+      if (last && last.lat != null && now - last.at < 120000 && O.dist(last, fix) < 80) return;
+      st.live[h] = { at: now, lat: fix.lat, lng: fix.lng };
+      TP.fb.set('live/' + h, { driverId: me(), day: t.day, pos: { lat: Math.round(fix.lat * 1e5) / 1e5, lng: Math.round(fix.lng * 1e5) / 1e5, at: now }, eta: null, at: now }).catch(() => {});
+    });
   }
   /** "مجاش": the car waited at the point and the customer did not come (the place is recorded as proof). */
   async function noShow(kindOf, owner, c, day) {

@@ -110,9 +110,10 @@
     };
     mp.anim = requestAnimationFrame(step);
   }
-  async function drawMap(d, pos) {
+  async function drawMap(d, pos, s) {
     let el = TP.$('#cMap'); if (!el || !pos) return;
-    const target = d.kind === 'line' ? d.pointLoc : d.fromLoc;
+    const target = s === 'picked' ? (d.kind === 'line' ? (d.factoryLoc || null) : (d.toLoc || null)) : (d.kind === 'line' ? d.pointLoc : d.fromLoc);
+    if (st.map && st.map.s !== s) { try { st.map.m.remove(); } catch (e) { /* gone */ } st.map = null; }
     try {
       const L = await loadLeaflet();
       el = TP.$('#cMap'); if (!el) return;
@@ -124,7 +125,7 @@
         const car = L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: 'c-mk', html: CAR_SVG, iconSize: [44, 44], iconAnchor: [22, 22] }), keyboard: false, zIndexOffset: 1000 }).addTo(m);
         const me = target ? L.marker([target.lat, target.lng], { icon: L.divIcon({ className: 'c-mk', html: PIN_SVG, iconSize: [34, 44], iconAnchor: [17, 42] }), keyboard: false }).addTo(m) : null;
         const line = target ? L.polyline([[pos.lat, pos.lng], [target.lat, target.lng]], { color: '#7a1f22', weight: 3, opacity: .55, dashArray: '2 8', lineCap: 'round' }).addTo(m) : null;
-        st.map = { el, m, fitted: false, car, me, line, target, at: { lat: pos.lat, lng: pos.lng }, deg: 0, anim: 0 };
+        st.map = { el, m, fitted: false, car, me, line, target, s, at: { lat: pos.lat, lng: pos.lng }, deg: 0, anim: 0 };
       }
       moveCar(pos);
       // fit once — then only the car moves (the customer may have zoomed)
@@ -250,6 +251,7 @@
     if (d.kind === 'mission') h += meetHtml(d);
     const lv = st.live && st.live.day === d.day ? st.live : null;
     if (s === 'near') h += etaText(lv) + (lv && lv.pos && !st.mapFail ? '<div class="c-map" id="cMap"></div>' : '');
+    if (s === 'picked' && lv && lv.pos && !st.mapFail) h += `<p class="muted small" style="text-align:center">🚗 العربية على الخريطة دلوقتي · آخر تحديث ${esc(O.hm12 ? O.hm12(new Date(lv.pos.at).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' })) : '')}</p><div class="c-map" id="cMap"></div>`;
     if (isToday(d) && ['near', 'arrived', 'picked', 'evening'].includes(s)) h += cardHtml(d);
     // sound needs one tap on the page first (phone rule)
     if (!st.soundOk && isToday(d) && ['idle', 'near'].includes(s)) h += `<button type="button" class="btn btn-ghost btn-block c-sound" id="sOn">${esc(t('sound'))}</button>`;
@@ -289,7 +291,7 @@
     const ls = TP.$('#lSel'); if (ls) ls.onchange = () => { st.lang = ls.value; TP.store.set('tp-c-lang-' + token, st.lang); st.map = null; render(); };
     const note = TP.$('#rNote'); if (note) note.oninput = () => { st.rateNote = note.value; };
     TP.$$('[data-star]', m).forEach(b => b.onclick = () => { st.rateStars = Number(b.dataset.star); TP.$$('[data-star]', m).forEach(x => x.classList.toggle('on', Number(x.dataset.star) <= st.rateStars)); });
-    if (s === 'near' && lv && lv.pos) drawMap(d, lv.pos); else if (st.map) { try { st.map.m.remove(); } catch (e) { /* gone */ } st.map = null; }
+    if (['near', 'picked'].includes(s) && lv && lv.pos) drawMap(d, lv.pos, s); else if (st.map) { try { st.map.m.remove(); } catch (e) { /* gone */ } st.map = null; }
     popup(d, s);
   }
   function opsBtn() {
@@ -346,7 +348,7 @@
   Promise.all([TP.fb.load(), TP.sha256(token)]).then(([, h]) => {
     st.h = h;
     TP.fb.onDoc('track/' + h, d => { st.doc = d; render(); }, e => { console.warn(e); st.doc = null; render(); });
-    TP.fb.onDoc('live/' + h, d => { st.live = d; if (st.doc && status(st.doc) === 'near') render(); }, () => {});
+    TP.fb.onDoc('live/' + h, d => { st.live = d; if (st.doc && ['near', 'picked'].includes(status(st.doc))) render(); }, () => {});
     TP.fb.onDoc('ans/' + token, a => { st.ansExists = !!a; if (!pending) { st.ans = a || null; render(); } }, () => { st.ans = null; });
     TP.fb.get('public/info').then(i => { st.info = i; render(); }).catch(() => {});
     // guests at the airport: the photo of the driver's sign, and where to meet him at this terminal
@@ -356,6 +358,6 @@
     if ('Notification' in window && Notification.permission === 'granted') setTimeout(() => { TP.fb.pushToken(false).then(t => { if (t && st.doc && mine().fcm !== t) save({ fcm: t, fcmAt: TP.now() }).catch(() => {}); }).catch(() => {}); }, 1500);
   }).catch(e => { console.error(e); main().innerHTML = `<section class="glass card c-card"><h1>${esc(t('noNet'))}</h1><p class="muted">${esc(t('noNet2'))}</p></section>`; });
   document.addEventListener('tp:push', () => render());
-  setInterval(() => { if (st.doc && status(st.doc) === 'near') render(); }, 20000);   // the time left counts down
+  setInterval(() => { if (st.doc && ['near', 'picked'].includes(status(st.doc))) render(); }, 20000);   // the time left counts down
   window.addEventListener('hashchange', () => location.reload());
 })(window.TP = window.TP || {});
