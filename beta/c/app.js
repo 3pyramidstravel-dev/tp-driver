@@ -271,7 +271,7 @@
     let lv = st.live && st.live.day === d.day ? st.live : null;
     if (st.rt && st.rt.day === d.day && (!lv || !lv.pos || st.rt.at > (lv.pos.at || 0))) lv = Object.assign({}, lv || { day: d.day }, { pos: { lat: st.rt.lat, lng: st.rt.lng, at: st.rt.at } });
     if (s === 'near') h += etaText(lv) + (lv && lv.pos && !st.mapFail ? '<div class="c-map" id="cMap"></div>' : '');
-    if (['idle', 'arrived', 'picked'].includes(s) && isToday(d) && lv && lv.pos && !st.mapFail) h += `<p class="muted small" style="text-align:center">🚗 العربية على الخريطة دلوقتي · آخر تحديث ${esc(O.hm12 ? O.hm12(new Date(lv.pos.at).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' })) : '')}</p><div class="c-map" id="cMap"></div>`;
+    if (['idle', 'arrived', 'picked'].includes(s) && isToday(d) && lv && lv.pos && !st.mapFail) h += `<p class="muted small" style="text-align:center">${TP.now() - lv.pos.at > 180000 ? '⏳ الإشارة ضعيفة عند الكابتن — آخر مكان وصلنا' : '🚗 العربية على الخريطة دلوقتي'} · آخر تحديث ${esc(O.hm12 ? O.hm12(new Date(lv.pos.at).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' })) : '')}</p><div class="c-map" id="cMap"></div>`;
     if (isToday(d) && ['near', 'arrived', 'picked', 'evening'].includes(s)) h += cardHtml(d);
     // sound needs one tap on the page first (phone rule)
     if (!st.soundOk && isToday(d) && ['idle', 'near'].includes(s)) h += `<button type="button" class="btn btn-ghost btn-block c-sound" id="sOn">${esc(t('sound'))}</button>`;
@@ -368,6 +368,10 @@
   Promise.all([TP.fb.load(), TP.sha256(token)]).then(([, h]) => {
     st.h = h;
     TP.fb.onDoc('track/' + h, d => { st.doc = d; render(); }, e => { console.warn(e); st.doc = null; render(); });
+    // a phone that slept with the page open can keep an old picture — coming back after a minute reloads it fresh
+    let hidAt = 0;
+    document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 60000) location.reload(); });
+    setInterval(() => { if (!document.hidden && st.doc) render(); }, 60000);
     // the smooth stream (every 2 s): move the car straight away, no full page refresh
     TP.fb.rtOn('pos/' + h, v => {
       st.rt = v && isFinite(v.lat) && isFinite(v.lng) ? v : null;
