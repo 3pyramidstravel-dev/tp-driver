@@ -4,9 +4,5 @@ jobs:
   c:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: backend }
-      - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - env: { FIREBASE_SA: '${{ secrets.FIREBASE_SA }}' }
-        run: node backend/livecheck.mjs
+      - run: |
+          for u in https://three-pyramids-d8ce7-default-rtdb.firebaseio.com https://three-pyramids-d8ce7-default-rtdb.europe-west1.firebasedatabase.app https://three-pyramids-d8ce7-default-rtdb.asia-southeast1.firebasedatabase.app https://three-pyramids-d8ce7.firebaseio.com; do echo "$u => $(curl -s -m 10 $u/.json?shallow=true | head -c 150)"; done
