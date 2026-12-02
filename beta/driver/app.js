@@ -355,7 +355,7 @@
     });
     Object.keys(st.track).forEach(h => {
       const t = st.track[h]; if (!t || (t.driverId && t.driverId !== me())) return;
-      const ok = (t.day === dk && (t.st === 'picked' || t.st === 'arrived')) || (early.has(h) && (!t.st || t.st === 'idle' || t.day !== dk));
+      const ok = (t.day === dk && ['near', 'arrived', 'picked'].includes(t.st)) || (early.has(h) && (!t.st || t.st === 'idle' || t.day !== dk));
       if (!ok) return;
       const last = st.live[h];
       if (last && now - last.at < ride) return;
