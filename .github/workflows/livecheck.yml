@@ -1,0 +1,12 @@
+name: Live check (debug)
+on: workflow_dispatch
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: backend }
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - env: { FIREBASE_SA: '${{ secrets.FIREBASE_SA }}' }
+        run: node backend/livecheck.mjs
