@@ -1056,6 +1056,25 @@
     track(Promise.all(list.map(m => TP.fb.update('missions/' + m.id, { ack: { at: TP.now(), sv: TP.fb.ts() }, updatedAt: TP.fb.ts() }))), list.length > 1 ? 'استلمت المشاوير ✓' : 'استلمت المشوار ✓');
     st.tab = 'missions'; render();
   }
+  // live trip (agreed 2 Dec): keep the screen on while a customer can see the car; if the captain leaves the app, remind him
+  const onTrip = () => { const dk = TP.dayKey(TP.now()); return Object.values(st.track || {}).some(t => t && t.day === dk && ['near', 'arrived', 'picked'].includes(t.st) && (!t.driverId || t.driverId === me())); };
+  let wl = null;
+  async function keepAwake() {
+    const need = onTrip() && !document.hidden;
+    try {
+      if (need && !wl && navigator.wakeLock) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); }
+      else if (!need && wl) { await wl.release(); wl = null; }
+    } catch (e) { wl = null; }
+  }
+  setInterval(keepAwake, 15000);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { keepAwake(); return; }
+    if (!onTrip()) return;
+    const msg = 'رجّع تطبيق ثري بيراميدز وسيبه مفتوح — العميل شايف العربية على الخريطة 🚗';
+    try { if (navigator.serviceWorker && Notification.permission === 'granted') navigator.serviceWorker.ready.then(r => r.showNotification('ثري بيراميدز', { body: msg, tag: 'tp-trip-open', renotify: true, requireInteraction: true })); } catch (e) { /* no notifications */ }
+    st.leftOnTrip = true;
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && st.leftOnTrip) { st.leftOnTrip = false; try { TP.voice && TP.voice.speak('خلّي التطبيق مفتوح طول الرحلة علشان العميل شايفك على الخريطة'); } catch (e) { /* no voice */ } } });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { st.openedAt = TP.now(); setTimeout(() => checkWake(), 3200); } });
   document.addEventListener('tp:push', e => {
     const d = (e.detail && e.detail.data) || {};
