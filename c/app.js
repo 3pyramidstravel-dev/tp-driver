@@ -115,7 +115,7 @@
       if (body) body.style.transform = 'rotate(' + mp.deg + 'deg)';
     }
     cancelAnimationFrame(mp.anim);
-    const t0 = performance.now(), dur = far > 0.05 ? 0 : 2400;   // a big jump (first fix, GPS reset): place it at once
+    const t0 = performance.now(), dur = far > 0.05 ? 0 : 1900;   // a big jump (first fix, GPS reset): place it at once
     const step = now => {
       const k = dur ? Math.min(1, (now - t0) / dur) : 1, e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       const cur = { lat: from.lat + (to.lat - from.lat) * e, lng: from.lng + (to.lng - from.lng) * e };
@@ -270,7 +270,8 @@
     if (TEXT[shown] && shown !== 'idle') h += `<div class="c-state s-${shown}"><span class="c-emo">${TEXT[shown][1]}</span><b>${esc(shown === 'arrived' && air ? t('st_arrivedAir') : TEXT[shown][0])}</b></div>`;
     else if (d.kind === 'line') h += `<div class="c-state s-idle"><span class="c-emo">🕐</span><b>${esc(t('st_idleLine'))}</b></div>`;
     if (d.kind === 'mission') h += meetHtml(d);
-    const lv = st.live && st.live.day === d.day ? st.live : null;
+    let lv = st.live && st.live.day === d.day ? st.live : null;
+    if (st.rt && st.rt.day === d.day && (!lv || !lv.pos || st.rt.at > (lv.pos.at || 0))) lv = Object.assign({}, lv || { day: d.day }, { pos: { lat: st.rt.lat, lng: st.rt.lng, at: st.rt.at } });
     if (s === 'near') h += etaText(lv) + (lv && lv.pos && !st.mapFail ? '<div class="c-map" id="cMap"></div>' : '');
     if (['idle', 'arrived', 'picked'].includes(s) && isToday(d) && lv && lv.pos && !st.mapFail) h += `<p class="muted small" style="text-align:center">🚗 العربية على الخريطة دلوقتي · آخر تحديث ${esc(O.hm12 ? O.hm12(new Date(lv.pos.at).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' })) : '')}</p><div class="c-map" id="cMap"></div>`;
     if (isToday(d) && ['near', 'arrived', 'picked', 'evening'].includes(s)) h += cardHtml(d);
@@ -369,6 +370,13 @@
   Promise.all([TP.fb.load(), TP.sha256(token)]).then(([, h]) => {
     st.h = h;
     TP.fb.onDoc('track/' + h, d => { st.doc = d; render(); }, e => { console.warn(e); st.doc = null; render(); });
+    // the smooth stream (every 2 s): move the car straight away, no full page refresh
+    TP.fb.rtOn('pos/' + h, v => {
+      st.rt = v && isFinite(v.lat) && isFinite(v.lng) ? v : null;
+      const sNow = st.doc && status(st.doc);
+      if (!st.rt || !st.doc || st.rt.day !== st.doc.day || !['idle', 'near', 'arrived', 'picked'].includes(sNow)) return;
+      if (st.map && TP.$('#cMap')) { moveCar(st.rt); roadRoute(st.rt); } else render();
+    }, () => {});
     TP.fb.onDoc('live/' + h, d => { st.live = d; if (st.doc && ['idle', 'near', 'arrived', 'picked'].includes(status(st.doc))) render(); }, () => {});
     TP.fb.onDoc('ans/' + token, a => { st.ansExists = !!a; if (!pending) { st.ans = a || null; render(); } }, () => { st.ans = null; });
     TP.fb.get('public/info').then(i => { st.info = i; render(); }).catch(() => {});

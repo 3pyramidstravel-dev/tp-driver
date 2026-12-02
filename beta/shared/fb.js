@@ -103,6 +103,23 @@
   };
 
   /* ---------- auth ---------- */
+  // Live car stream (agreed 2 Dec): Realtime Database — no per-write cost, so the car can move every 2 s.
+  // Only pos/{hash}; readable by whoever has the link, writable by a signed-in phone that owns that slot.
+  const RTDB_URL = 'https://three-pyramids-d8ce7-default-rtdb.firebaseio.com';
+  let RT = null, rdb = null;
+  async function rtLoad() {
+    if (rdb) return rdb;
+    await fb.load();
+    RT = RT || await import(SDK + 'firebase-database.js');
+    rdb = RT.getDatabase(fb.app, RTDB_URL);
+    return rdb;
+  }
+  fb.rtSet = async (path, val) => { const d = await rtLoad(); return RT.set(RT.ref(d, path), val); };
+  fb.rtOn = (path, cb, err) => {
+    let off = null, dead = false;
+    rtLoad().then(d => { if (dead) return; off = RT.onValue(RT.ref(d, path), s => cb(s.val()), e => err && err(e)); }).catch(e => err && err(e));
+    return () => { dead = true; if (off) off(); };
+  };
   fb.onAuth = cb => A.onAuthStateChanged(auth, cb);
   fb.user = () => auth && auth.currentUser;
   fb.signInAnon = () => A.signInAnonymously(auth);

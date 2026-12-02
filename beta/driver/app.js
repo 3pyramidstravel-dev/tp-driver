@@ -128,7 +128,7 @@
       st.gps = e && e.code === 1 ? 'denied' : 'weak';
       renderStatus();
       if (e && e.code === 1 && watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
-    }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+    }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 });
   }
   function freshFix() {
     if (st.fix && Date.now() - st.fix.t < 30000) return Promise.resolve(st.fix);
@@ -282,6 +282,7 @@
       if (stName === 'near' || st.live[h]) return TP.fb.set('live/' + h, { driverId: me(), day, eta, pos: null, at: now });
     }).catch(e => console.warn('track', e && e.code));
     if (stName !== 'near') delete st.live[h];
+    if (['dropped', 'done', 'noshow', 'cancelled', 'evening', 'skip'].includes(stName)) { if (st.rt) delete st.rt[h]; if (TP.fb.rtSet && TP.fb.user()) TP.fb.rtSet('pos/' + h, null).catch(() => {}); }
   }
   const nearMsg = (min, where) => ({ t: 'العربية في الطريق ليك 🚗', b: (min ? `هتوصل ${where ? where + ' ' : ''}في حوالي ${min} دقيقة` : 'السواق اتحرك ليك') + ' — افتح اللينك تتابعها' });
   function onLineStep(line, day, step, ev) {
@@ -357,6 +358,13 @@
       const t = st.track[h]; if (!t || (t.driverId && t.driverId !== me())) return;
       const ok = (t.day === dk && ['near', 'arrived', 'picked'].includes(t.st)) || (early.has(h) && (!t.st || t.st === 'idle' || t.day !== dk));
       if (!ok) return;
+      // the smooth stream (Realtime Database): every 2 s when the car moved 5 m, else every 30 s
+      st.rt = st.rt || {};
+      const r = st.rt[h], uid = TP.fb.user() && TP.fb.user().uid;
+      if (uid && TP.fb.rtSet && (!r || (now - r.at >= 2000 && (O.dist(r, fix) >= 5 || now - r.at >= 30000)))) {
+        st.rt[h] = { at: now, lat: fix.lat, lng: fix.lng };
+        TP.fb.rtSet('pos/' + h, { lat: Math.round(fix.lat * 1e6) / 1e6, lng: Math.round(fix.lng * 1e6) / 1e6, at: now, day: dk, u: uid }).catch(() => {});
+      }
       const last = st.live[h];
       if (last && now - last.at < ride) return;
       if (last && last.lat != null && now - last.at < 120000 && O.dist(last, fix) < 80) return;
