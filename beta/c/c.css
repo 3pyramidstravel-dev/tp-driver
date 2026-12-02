@@ -19,7 +19,7 @@ body { min-height: 100vh; background: linear-gradient(180deg, rgba(60,18,12,.55)
 .c-eta span { color: var(--gold-2); font-weight: 800; }
 .c-eta b { font-size: 34px; font-weight: 900; line-height: 1.2; }
 .c-eta small { color: #f3dcc0; }
-.c-map { height: 240px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line-strong); background: #e8e2d6; }
+.c-map { height: 320px; border-radius: 18px; overflow: hidden; border: 1px solid var(--line-strong); background: #e8e2d6; }
 .c-badge { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 20px; background: linear-gradient(160deg, #fffdf8, #f8ead2); border: 1px solid rgba(212,162,76,.7); box-shadow: var(--sh-sm); }
 .c-ph { width: 78px; height: 78px; border-radius: 50%; overflow: hidden; border: 3px solid var(--gold); background: var(--cream); display: grid; place-items: center; color: var(--muted); flex: none; }
 .c-ph img { width: 100%; height: 100%; object-fit: cover; }

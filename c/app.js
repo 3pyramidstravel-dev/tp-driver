@@ -89,9 +89,22 @@
     return st.leaflet;
   }
   // the car seen from above (company colours) and the customer's pin
-  const CAR_SVG = '<div class="c-car"><svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true"><ellipse cx="22" cy="23" rx="11" ry="18" fill="rgba(0,0,0,.18)"/><rect x="12" y="4" width="20" height="36" rx="8" fill="#7a1f22" stroke="#fff" stroke-width="2"/><path d="M15 13.5q7-4 14 0l-1.6 6h-10.8z" fill="#f2d48e"/><path d="M16.2 31h11.6l1.4 4.2q-7.2 2.6-14.4 0z" fill="#f2d48e" opacity=".85"/><rect x="15" y="21" width="14" height="8" rx="2" fill="#5e1e15"/><circle cx="15.5" cy="6.5" r="1.4" fill="#fee68e"/><circle cx="28.5" cy="6.5" r="1.4" fill="#fee68e"/></svg></div>';
+  const CAR_SVG = '<div class="c-car"><svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true"><defs><linearGradient id="cb" x1="0" x2="1"><stop offset="0" stop-color="#3d0d10"/><stop offset=".5" stop-color="#8e2a2e"/><stop offset="1" stop-color="#3d0d10"/></linearGradient><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b3b4c"/><stop offset="1" stop-color="#0d1620"/></linearGradient><filter id="cs" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6"/></filter></defs><rect x="14" y="5" width="20" height="39" rx="8" fill="#000" opacity=".35" filter="url(#cs)"/><rect x="12.6" y="10" width="3" height="6" rx="1.2" fill="#111"/><rect x="32.4" y="10" width="3" height="6" rx="1.2" fill="#111"/><rect x="12.6" y="31" width="3" height="6" rx="1.2" fill="#111"/><rect x="32.4" y="31" width="3" height="6" rx="1.2" fill="#111"/><path d="M24 3c6 0 9.5 2.2 9.5 7.5v27c0 4.6-3.5 7-9.5 7s-9.5-2.4-9.5-7v-27C14.5 5.2 18 3 24 3z" fill="url(#cb)" stroke="#fff" stroke-width="1.3"/><path d="M16.8 15.5q7.2-3.6 14.4 0l-1.5 6.2q-5.7-1.8-11.4 0z" fill="url(#cg)"/><path d="M17.6 33.5q6.4 2.4 12.8 0l-1-4.3q-5.4 1.2-10.8 0z" fill="url(#cg)"/><rect x="18.3" y="22.5" width="11.4" height="6.2" rx="1.6" fill="#7a2226" opacity=".9"/><path d="M17.2 21.8l-.9 7.4M30.8 21.8l.9 7.4" stroke="#0d1620" stroke-width="1.2"/><ellipse cx="18.6" cy="4.9" rx="2.3" ry="1" fill="#fff6c8"/><ellipse cx="29.4" cy="4.9" rx="2.3" ry="1" fill="#fff6c8"/><rect x="16.5" y="42.2" width="4" height="1.3" rx=".6" fill="#ff3b3b"/><rect x="27.5" y="42.2" width="4" height="1.3" rx=".6" fill="#ff3b3b"/><rect x="11.6" y="17" width="2.4" height="1.6" rx=".7" fill="#3d0d10"/><rect x="34" y="17" width="2.4" height="1.6" rx=".7" fill="#3d0d10"/></svg></div>';
   const PIN_SVG = '<svg viewBox="0 0 34 44" width="34" height="44" aria-hidden="true"><path d="M17 43s14-14.6 14-25.5A14 14 0 0 0 3 17.5C3 28.4 17 43 17 43z" fill="#c3853c" stroke="#fff" stroke-width="2"/><circle cx="17" cy="17.5" r="5.5" fill="#5e1e15"/></svg>';
   const bearing = (a, b) => { const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r); return (Math.atan2(y, x) / r + 360) % 360; };
+  /** the real road from the car to the target (free OSRM, at most once a minute); falls back to the dashed line */
+  function roadRoute(pos) {
+    const mp = st.map; if (!mp || !mp.road || !mp.target || TP.now() - mp.road.at < 60000) return;
+    mp.road.at = TP.now();
+    fetch(`https://router.project-osrm.org/route/v1/driving/${pos.lng},${pos.lat};${mp.target.lng},${mp.target.lat}?overview=full&geometries=geojson`)
+      .then(r => r.json()).then(j => {
+        const c = j && j.routes && j.routes[0] && j.routes[0].geometry && j.routes[0].geometry.coordinates;
+        if (!c || !c.length || st.map !== mp) return;
+        const pts = c.map(p => [p[1], p[0]]);
+        mp.road.under.setLatLngs(pts); mp.road.over.setLatLngs(pts); mp.routed = true;
+        if (mp.line) { mp.m.removeLayer(mp.line); mp.line = null; }
+      }).catch(() => {});
+  }
   /** glide the car to its new place (no jumps) and turn it the way it is driving */
   function moveCar(pos) {
     const mp = st.map, from = mp.at, to = { lat: pos.lat, lng: pos.lng };
@@ -107,7 +120,7 @@
       const k = dur ? Math.min(1, (now - t0) / dur) : 1, e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       const cur = { lat: from.lat + (to.lat - from.lat) * e, lng: from.lng + (to.lng - from.lng) * e };
       mp.car.setLatLng([cur.lat, cur.lng]); mp.at = cur;
-      if (mp.line && mp.target) mp.line.setLatLngs([[cur.lat, cur.lng], [mp.target.lat, mp.target.lng]]);
+      if (mp.line && mp.target && !mp.routed) mp.line.setLatLngs([[cur.lat, cur.lng], [mp.target.lat, mp.target.lng]]);
       if (k < 1) mp.anim = requestAnimationFrame(step);
     };
     mp.anim = requestAnimationFrame(step);
@@ -123,13 +136,15 @@
       if (st.map && st.map.el !== el) { el.replaceWith(st.map.el); el = st.map.el; st.map.m.invalidateSize(); }
       if (!st.map) {
         const m = L.map(el, { zoomControl: false, attributionControl: true });
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(m);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { subdomains: 'abcd', maxZoom: 20, attribution: '© OpenStreetMap © CARTO' }).addTo(m);
         const car = L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: 'c-mk', html: CAR_SVG, iconSize: [44, 44], iconAnchor: [22, 22] }), keyboard: false, zIndexOffset: 1000 }).addTo(m);
         const me = target ? L.marker([target.lat, target.lng], { icon: L.divIcon({ className: 'c-mk', html: PIN_SVG, iconSize: [34, 44], iconAnchor: [17, 42] }), keyboard: false }).addTo(m) : null;
         const line = target ? L.polyline([[pos.lat, pos.lng], [target.lat, target.lng]], { color: '#7a1f22', weight: 3, opacity: .55, dashArray: '2 8', lineCap: 'round' }).addTo(m) : null;
-        st.map = { el, m, fitted: false, car, me, line, target, s, at: { lat: pos.lat, lng: pos.lng }, deg: 0, anim: 0 };
+        const road = target ? { under: L.polyline([], { color: '#fff', weight: 9, opacity: .9, lineCap: 'round', lineJoin: 'round' }).addTo(m), over: L.polyline([], { color: '#1f2a37', weight: 5, opacity: .9, lineCap: 'round', lineJoin: 'round' }).addTo(m), at: 0 } : null;
+        st.map = { el, m, fitted: false, car, me, line, road, target, s, at: { lat: pos.lat, lng: pos.lng }, deg: 0, anim: 0 };
       }
       moveCar(pos);
+      roadRoute(pos);
       // fit once — then only the car moves (the customer may have zoomed)
       if (!st.map.fitted) {
         const pts = [[pos.lat, pos.lng]].concat(target ? [[target.lat, target.lng]] : []);
