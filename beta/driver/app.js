@@ -345,13 +345,23 @@
     // on board (agreed 2 Dec): the customer's link keeps showing the car like Uber until the drop — every 30 s
     // or when it moved; "وصّلت" / the end of the trip clears the place (custStatus), so nobody follows the captain after
     const ride = Math.min(every, 30000), dk = TP.dayKey(now);
+    // also (agreed 2 Dec) from the moment the captain accepts a trip (at most 2 h before its time) and while he waits at the customer
+    const early = new Set();
+    allMissions().forEach(m => {
+      if (m.day !== dk || !m.ack || ['done', 'cancelled'].includes(m.status)) return;
+      const at = /^\d{2}:\d{2}$/.test(m.time || '') ? O.cairoMs(m.day, m.time) : null;
+      if (at && now < at - 2 * 3600000) return;
+      (m.customers || []).forEach(c => { if (c.h) early.add(c.h); });
+    });
     Object.keys(st.track).forEach(h => {
-      const t = st.track[h]; if (!t || t.st !== 'picked' || t.day !== dk || (t.driverId && t.driverId !== me())) return;
+      const t = st.track[h]; if (!t || (t.driverId && t.driverId !== me())) return;
+      const ok = (t.day === dk && (t.st === 'picked' || t.st === 'arrived')) || (early.has(h) && (!t.st || t.st === 'idle' || t.day !== dk));
+      if (!ok) return;
       const last = st.live[h];
       if (last && now - last.at < ride) return;
       if (last && last.lat != null && now - last.at < 120000 && O.dist(last, fix) < 80) return;
       st.live[h] = { at: now, lat: fix.lat, lng: fix.lng };
-      TP.fb.set('live/' + h, { driverId: me(), day: t.day, pos: { lat: Math.round(fix.lat * 1e5) / 1e5, lng: Math.round(fix.lng * 1e5) / 1e5, at: now }, eta: null, at: now }).catch(() => {});
+      TP.fb.set('live/' + h, { driverId: me(), day: dk, pos: { lat: Math.round(fix.lat * 1e5) / 1e5, lng: Math.round(fix.lng * 1e5) / 1e5, at: now }, eta: null, at: now }).catch(() => {});
     });
   }
   /** "مجاش": the car waited at the point and the customer did not come (the place is recorded as proof). */
