@@ -1158,6 +1158,36 @@
     } catch (e) { wl = null; }
   }
   setInterval(keepAwake, 15000);
+
+  // Android tracker app (agreed 4 Dec): the web page can't send the place from the back, so on Android the captain
+  // starts the small "تتبع ثري بيراميدز" app with one tap — it keeps sending every 2 s / 5 m even behind Google Maps
+  const APK = 'https://github.com/3pyramidstravel-dev/tp-driver/releases/download/tracker/TP-Tracker.apk';
+  function tripSet() {
+    const dk = TP.dayKey(TP.now()), out = new Set();
+    Object.keys(st.track || {}).forEach(h => { const t = st.track[h]; if (t && t.day === dk && ['near', 'arrived', 'picked'].includes(t.st) && (!t.driverId || t.driverId === me())) out.add(h); });
+    allMissions().forEach(m => { if (m.day === dk && m.ack && !['done', 'cancelled'].includes(m.status)) { const at = /^\d{2}:\d{2}$/.test(m.time || '') ? O.cairoMs(m.day, m.time) : 0; if (!at || TP.now() >= at - 2 * 3600000) (m.customers || []).forEach(c => { if (c.h && !(st.track[c.h] && ['dropped', 'done', 'noshow', 'cancelled', 'skip'].includes(st.track[c.h].st))) out.add(c.h); }); } });
+    return [...out].sort();
+  }
+  function trackerLink(hs) {
+    const u = TP.fb.user(), cfg = window.TP_FIREBASE_CONFIG || {};
+    const q = `h=${hs.join(',')}&day=${TP.dayKey(TP.now())}&uid=${encodeURIComponent(u.uid)}&rt=${encodeURIComponent(u.refreshToken || '')}&key=${encodeURIComponent(cfg.apiKey || '')}`;
+    return `intent://start?${q}#Intent;scheme=tptrack;package=com.threepyramids.tracker;S.browser_fallback_url=${encodeURIComponent(APK)};end`;
+  }
+  function trackerBar() {
+    if (!/Android/i.test(navigator.userAgent) || !TP.fb.user()) return;
+    const hs = tripSet(), key = hs.join(','), on = key && localStorage.getItem('tpTrk') === key;
+    let b = document.getElementById('tpTrk');
+    if (!key || on) { if (b) b.remove(); return; }
+    if (!b) {
+      b = document.createElement('a'); b.id = 'tpTrk';
+      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:9999;display:block;text-align:center;padding:16px;border-radius:16px;background:#6e1a1e;color:#fff;font:700 18px Cairo,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);text-decoration:none';
+      b.textContent = '📍 اضغط هنا لتشغيل تتبع العربية للعميل';
+      b.addEventListener('click', () => { try { localStorage.setItem('tpTrk', tripSet().join(',')); } catch (e) { /* private mode */ } setTimeout(() => b.remove(), 500); });
+      document.body.appendChild(b);
+    }
+    b.href = trackerLink(hs);
+  }
+  setInterval(trackerBar, 5000);
   // GPS watchdog (2 Dec): phones silently stop the GPS stream after the screen dims or the app was in the back —
   // during a trip, if no fresh fix for 20 s, restart it and ask for one now, so the customer's car keeps moving
   function gpsKick() {
