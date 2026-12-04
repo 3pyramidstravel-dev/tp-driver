@@ -1187,7 +1187,8 @@
     }
     b.href = trackerLink(hs);
   }
-  setInterval(trackerBar, 5000);
+  // pilot: one captain first (beta link) — on the main app only after Ahmed says it works
+  if (/\/beta\//.test(location.pathname)) setInterval(trackerBar, 5000);
   // GPS watchdog (2 Dec): phones silently stop the GPS stream after the screen dims or the app was in the back —
   // during a trip, if no fresh fix for 20 s, restart it and ask for one now, so the customer's car keeps moving
   function gpsKick() {
