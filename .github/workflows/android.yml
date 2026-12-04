@@ -1,0 +1,41 @@
+# Builds the captain's tracking app (APK) and publishes it at a fixed download link (release "tracker").
+# The signing key is made once, kept in the repo ENCRYPTED with a key derived from the FIREBASE_SA secret.
+name: Android tracker
+on:
+  workflow_dispatch:
+  push:
+    paths: ['android/**', '.github/workflows/android.yml']
+permissions: { contents: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Signing key
+        env: { FIREBASE_SA: '${{ secrets.FIREBASE_SA }}' }
+        run: |
+          PASS=$(printf '%s' "$FIREBASE_SA" | sha256sum | cut -c1-40)
+          echo "::add-mask::$PASS"
+          if [ -f android/ks.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -pass pass:"$PASS" -in android/ks.enc -out "$RUNNER_TEMP/tp.jks"
+          else
+            keytool -genkeypair -keystore "$RUNNER_TEMP/tp.jks" -storepass "$PASS" -keypass "$PASS" -alias tp -keyalg RSA -keysize 2048 -validity 20000 -dname "CN=Three Pyramids Travel, O=Three Pyramids, C=EG"
+            openssl enc -aes-256-cbc -pbkdf2 -salt -pass pass:"$PASS" -in "$RUNNER_TEMP/tp.jks" -out android/ks.enc
+            git config user.name tp-bot; git config user.email bot@3pyramidstravel.com
+            git add android/ks.enc; git commit -m "android: encrypted signing key [skip ci]"; git push
+          fi
+          echo "TP_KS=$RUNNER_TEMP/tp.jks" >> $GITHUB_ENV
+          echo "TP_KS_PASS=$PASS" >> $GITHUB_ENV
+      - name: Build
+        working-directory: android
+        run: gradle --no-daemon assembleRelease
+      - name: Publish
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk TP-Tracker.apk
+          gh release view tracker >/dev/null 2>&1 || gh release create tracker --title "تتبع ثري بيراميدز" --notes "تطبيق تتبع الرحلة للكباتن"
+          gh release upload tracker TP-Tracker.apk --clobber

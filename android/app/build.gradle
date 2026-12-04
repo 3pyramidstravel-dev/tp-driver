@@ -1,0 +1,22 @@
+plugins { id 'com.android.application' }
+android {
+  namespace 'com.threepyramids.tracker'
+  compileSdk 34
+  defaultConfig {
+    applicationId 'com.threepyramids.tracker'
+    minSdk 24
+    targetSdk 34
+    versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+    versionName '1.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+  }
+  signingConfigs {
+    rel {
+      storeFile file(System.getenv('TP_KS') ?: 'none.jks')
+      storePassword System.getenv('TP_KS_PASS') ?: ''
+      keyAlias 'tp'
+      keyPassword System.getenv('TP_KS_PASS') ?: ''
+    }
+  }
+  buildTypes { release { minifyEnabled false; signingConfig signingConfigs.rel } }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
