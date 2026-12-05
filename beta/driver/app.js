@@ -1095,26 +1095,44 @@
     allMissions().forEach(m => { if (m.day === dk && m.ack && !['done', 'cancelled'].includes(m.status)) { const at = /^\d{2}:\d{2}$/.test(m.time || '') ? O.cairoMs(m.day, m.time) : 0; if (!at || TP.now() >= at - 2 * 3600000) (m.customers || []).forEach(c => { if (c.h && !(st.track[c.h] && ['dropped', 'done', 'noshow', 'cancelled', 'skip'].includes(st.track[c.h].st))) out.add(c.h); }); } });
     return [...out].sort();
   }
-  function trackerLink(hs) {
+  // Agreed 6 Dec: on Android the captain can't work until the tracker app is set up once; after that it starts with the
+  // trip by itself (it also checks every 10 min) and stops at the drop — nothing to press
+  const TRK_PKG = 'com.threepyramids.tracker';
+  let trk = null, trkSub = null, lastSync = '';
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  function setupLink() {
     const u = TP.fb.user(), cfg = window.TP_FIREBASE_CONFIG || {};
-    const q = `h=${hs.join(',')}&day=${TP.dayKey(TP.now())}&uid=${encodeURIComponent(u.uid)}&rt=${encodeURIComponent(u.refreshToken || '')}&key=${encodeURIComponent(cfg.apiKey || '')}`;
-    return `intent://start?${q}#Intent;scheme=tptrack;package=com.threepyramids.tracker;S.browser_fallback_url=${encodeURIComponent(APK)};end`;
+    const q = `uid=${encodeURIComponent(u.uid)}&rt=${encodeURIComponent(u.refreshToken || '')}&key=${encodeURIComponent(cfg.apiKey || '')}&pid=${encodeURIComponent(me() || '')}`;
+    return `intent://setup?${q}#Intent;scheme=tptrack;package=${TRK_PKG};S.browser_fallback_url=${encodeURIComponent(APK)};end`;
   }
-  function trackerBar() {
-    if (!/Android/i.test(navigator.userAgent) || !TP.fb.user()) return;
-    const hs = tripSet(), key = hs.join(','), on = key && localStorage.getItem('tpTrk') === key;
-    let b = document.getElementById('tpTrk');
-    if (!key || on) { if (b) b.remove(); return; }
-    if (!b) {
-      b = document.createElement('a'); b.id = 'tpTrk';
-      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:9999;display:block;text-align:center;padding:16px;border-radius:16px;background:#6e1a1e;color:#fff;font:700 18px Cairo,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);text-decoration:none';
-      b.textContent = '📍 اضغط هنا لتشغيل تتبع العربية للعميل';
-      b.addEventListener('click', () => { try { localStorage.setItem('tpTrk', tripSet().join(',')); } catch (e) { /* private mode */ } setTimeout(() => b.remove(), 500); });
-      document.body.appendChild(b);
+  function syncTracker(force) {
+    if (!isAndroid || !trk || !trk.ok) return;
+    const hs = tripSet(), key = hs.join(',');
+    const stale = !trk.live || TP.now() - trk.live > 120000;
+    if (!key || (!force && key === lastSync && !stale)) return;
+    lastSync = key;
+    location.href = `intent://run?h=${hs.join(',')}&day=${TP.dayKey(TP.now())}#Intent;scheme=tpsync;package=${TRK_PKG};end`;
+  }
+  // a tap on any button counts: Android lets the page open the tracker only right after a tap
+  document.addEventListener('click', () => { setTimeout(() => syncTracker(false), 1500); setTimeout(() => syncTracker(false), 4000); }, true);
+  function trackerGate() {
+    if (!isAndroid || !TP.fb.user() || !me()) return;
+    if (!trkSub && TP.fb.rtOn) trkSub = TP.fb.rtOn('trk/' + TP.fb.user().uid, v => { trk = v || { ok: false }; trackerGate(); }, () => { trk = trk || { ok: false, err: true }; });
+    let g = document.getElementById('tpGate');
+    if (trk && (trk.ok || trk.err)) { if (g) g.remove(); return; }
+    if (!trk) return;
+    if (!g) {
+      g = document.createElement('div'); g.id = 'tpGate';
+      g.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f7f1e8;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;font-family:Cairo,sans-serif';
+      g.innerHTML = '<div style="font-size:64px">📍</div><h2 style="color:#6e1a1e;margin:12px 0">خطوة واحدة قبل ما تشتغل</h2>'
+        + '<p style="font-size:18px;line-height:1.8;margin:0 0 22px">فعّل <b>تتبع العربية</b> علشان العميل يشوفك على الخريطة طول الرحلة.<br>بتتعمل مرة واحدة بس.</p>'
+        + '<a id="tpGateGo" style="display:block;width:100%;max-width:420px;padding:18px;border-radius:18px;background:#6e1a1e;color:#fff;font-size:20px;font-weight:700;text-decoration:none">فعّل التتبع</a>'
+        + '<p style="font-size:15px;color:#666;margin-top:18px;line-height:1.7">لو نزل ملف: افتحه واضغط <b>تثبيت</b>، وبعدين ارجع هنا واضغط الزرار تاني.<br>جوه التطبيق اضغط الزرار الأحمر 4 مرات واسمح بكل حاجة.</p>';
+      document.body.appendChild(g);
     }
-    b.href = trackerLink(hs);
+    g.querySelector('#tpGateGo').href = setupLink();
   }
-  setInterval(trackerBar, 5000);
+  setInterval(trackerGate, 4000);
   // GPS watchdog (2 Dec): phones silently stop the GPS stream after the screen dims or the app was in the back —
   // during a trip, if no fresh fix for 20 s, restart it and ask for one now, so the customer's car keeps moving
   function gpsKick() {
