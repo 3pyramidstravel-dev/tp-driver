@@ -188,6 +188,15 @@
     zh: { greet: '欢迎您，{n} 🌹\n以下是您的司机信息：', cap: '司机', ph: '联系电话', car: '车辆', date: '日期', time: '到达时间', from: '出发地', to: '目的地', fl: '航班', term: '航站楼', link: '实时查看您的车辆', close: '祝您旅途愉快。如需任何帮助，请随时与我们联系。', arrow: '→' },
     ko: { greet: '{n}님, 환영합니다 🌹\n아래에서 기사 정보를 확인하세요:', cap: '기사', ph: '연락처', car: '차량', date: '날짜', time: '도착 시간', from: '출발', to: '도착', fl: '항공편', term: '터미널', link: '실시간으로 차량 확인', close: '즐거운 여행 되시기 바랍니다. 도움이 필요하시면 언제든지 연락 주세요.', arrow: '→' }
   };
+  // Cairo temperature for the guest's message (Open-Meteo — free, no key); fetched ahead, the message is built at once
+  let WX = null;
+  function loadWx() {
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=30.04&longitude=31.24&current=temperature_2m,weather_code&timezone=Africa%2FCairo')
+      .then(r => r.json()).then(j => { const c = j && j.current; if (c && isFinite(c.temperature_2m)) WX = { t: Math.round(c.temperature_2m), w: c.weather_code, at: Date.now() }; }).catch(() => {});
+  }
+  loadWx(); setInterval(loadWx, 30 * 60000);
+  const wx = () => { if (!WX || Date.now() - WX.at > 3 * 3600000) return ''; const w = WX.w; const ic = w === 0 ? '☀️' : w <= 3 ? '⛅' : w <= 48 ? '🌫️' : w <= 67 ? '🌧️' : w <= 82 ? '🌦️' : '⛈️'; return `${WX.t}°C ${ic}`; };
+  TP.cairoTemp = wx;
   function rideCard(m, c, link, drv) {
     const L = custL(c), T = CARD[L] || CARD.en, ar = L === 'ar', fl = m.flight || {};
     const d = drv && typeof drv === 'object' ? drv : null;
@@ -205,7 +214,9 @@
       row(T.fl, m.type === 'airport' && fl.no ? fl.no + (fl.terminal ? ` — ${T.term} ${fl.terminal}` : '') : ''),
       row(T.term, m.type === 'airport' && !fl.no && fl.terminal ? fl.terminal : ''),
       row(T.from, ar ? (m.from && m.from.name) || '' : TP.placeOut(m.from)), row(T.to, ar ? (m.to && m.to.name) || '' : TP.placeOut(m.to)),
-      DOTS, link ? T.link + ' 👇\n' + link : null, link ? DOTS : null, TP.signature(sender(), ar)]);
+      wx() ? `🌤 *Cairo now* ${T.arrow} ${wx()}` : null,
+      DOTS, link ? T.link + ' 👇\n' + link : null,
+      link ? '\n*Vehicle Tracking* 👇\n' + link.replace('/c/#', '/c/?v=1#') : null, link ? DOTS : null, TP.signature(sender(), ar)]);
     return lines.filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
   }
 

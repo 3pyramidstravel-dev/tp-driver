@@ -17,6 +17,7 @@
 
   const KEY = 'tp-c-token';
   let token = decodeURIComponent((location.hash || '').slice(1)).replace(/[^A-Za-z0-9]/g, '');
+  const VIEW = new URLSearchParams(location.search).get('v') === '1';
   if (token) TP.store.set(KEY, token); else token = TP.store.get(KEY, '');
   const st = { h: '', doc: undefined, live: null, ans: undefined, card: null, cardFor: '', photo: null, info: null, rateStars: 0, rateNote: '',
     popKey: '', map: null, mapFail: false, busy: false, soundOk: false, sign: null, meet: null, meetPhoto: {}, lang: TP.store.get('tp-c-lang-' + token, '') };
@@ -257,6 +258,23 @@
     if (d === undefined) return;
     if (d === null) { m.innerHTML = `<section class="glass card c-card"><h1>${esc(t('linkDead'))}</h1><p class="muted">${esc(t('linkDead2'))}</p>${opsBtn()}</section>`; return; }
     const s = status(d), me = mine();
+    // "Vehicle Tracking" (?v=1): a view-only English page for anyone the trip's owner passes it to — map and status, no numbers or buttons
+    if (VIEW) {
+      document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; document.title = 'Vehicle Tracking — Three Pyramids Travel';
+      let lv0 = st.live && st.live.day === d.day ? st.live : null;
+      if (st.rt && st.rt.day === d.day && (!lv0 || !lv0.pos || st.rt.at > (lv0.pos.at || 0))) lv0 = Object.assign({}, lv0 || { day: d.day }, { pos: { lat: st.rt.lat, lng: st.rt.lng, at: st.rt.at } });
+      const ST = { idle: ['🕒', 'Trip scheduled'], near: ['🚗', 'The car is on its way'], arrived: ['📍', 'The car has arrived'], picked: ['🛣️', 'On the road'], dropped: ['✅', 'Arrived safely'], done: ['✅', 'Trip completed'], evening: ['✅', 'Arrived safely'], cancelled: ['—', 'Trip cancelled'], noshow: ['—', 'Trip closed'] }[s] || ['🚗', 'Trip'];
+      const live = ['idle', 'near', 'arrived', 'picked'].includes(s) && isToday(d) && lv0 && lv0.pos;
+      const ago = live ? Math.max(0, Math.round((TP.now() - lv0.pos.at) / 60000)) : 0;
+      let v = `<section class="glass card c-card" dir="ltr" style="text-align:left"><div class="c-hello">Vehicle Tracking</div>`;
+      v += `<div class="c-state c-${esc(s)}"><span class="c-ico">${ST[0]}</span><span>${esc(ST[1])}</span></div>`;
+      if (live && !st.mapFail) v += `<p class="muted small" style="text-align:center">${ago >= 3 ? '⏳ Weak signal — last known position' : '● Live'} · updated ${ago < 1 ? 'just now' : ago + ' min ago'}${TP.cairoTemp && TP.cairoTemp() ? ' · Cairo ' + esc(TP.cairoTemp()) : ''}</p><div class="c-map" id="cMap"></div>`;
+      else if (['idle'].includes(s)) v += '<p class="muted" style="text-align:center">The car will appear here once the captain starts the trip.</p>';
+      v += '</section>';
+      m.innerHTML = v;
+      if (live) drawMap(d, lv0.pos, s);
+      return;
+    }
     // a line customer who said "مش راكب" sees that (the driver's copy arrives within a minute)
     const shown = d.kind === 'line' && s === 'idle' && skipOn(today()) ? 'skip' : s;
     if (d.driverId && isToday(d)) loadCard(d.driverId);
