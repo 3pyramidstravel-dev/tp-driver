@@ -199,12 +199,13 @@
         // Google-like street map (Esri, free, no key); if its tiles fail on a phone, switch to OpenStreetMap
         const osm = () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
         let fails = 0;
-        const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles © Esri · © OpenStreetMap' }).addTo(m);
+        const esri = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles © Esri · © OpenStreetMap' });
+        if (!window.TP_TOMTOM_KEY) esri.addTo(m);
         esri.on('tileerror', () => { if (++fails === 3) { m.removeLayer(esri); osm().addTo(m); } });
         // live traffic (TomTom, free, no card) over the map when a key is set — green / orange / red on the roads
         if (window.TP_TOMTOM_KEY) {
           L.tileLayer('https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=' + encodeURIComponent(window.TP_TOMTOM_KEY), { maxZoom: 20, attribution: '© TomTom' }).addTo(m);
-          L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?thickness=8&key=' + encodeURIComponent(window.TP_TOMTOM_KEY), { maxZoom: 20, opacity: .85, zIndex: 5 }).addTo(m);
+          L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?thickness=12&key=' + encodeURIComponent(window.TP_TOMTOM_KEY), { maxZoom: 20, maxNativeZoom: 18, opacity: .9, zIndex: 5 }).addTo(m);
         }
         const car = L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: 'c-mk', html: CAR_SVG, iconSize: [44, 44], iconAnchor: [22, 22] }), keyboard: false, zIndexOffset: 1000 }).addTo(m);
         const me = target ? L.marker([target.lat, target.lng], { icon: L.divIcon({ className: 'c-mk', html: PIN_SVG, iconSize: [34, 44], iconAnchor: [17, 42] }), keyboard: false }).addTo(m) : null;
