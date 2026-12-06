@@ -1119,7 +1119,9 @@
     if (!isAndroid || !TP.fb.user() || !me()) return;
     if (!trkSub && TP.fb.rtOn) trkSub = TP.fb.rtOn('trk/' + TP.fb.user().uid, v => { trk = v || { ok: false }; trackerGate(); }, () => { trk = trk || { ok: false, err: true }; });
     let g = document.getElementById('tpGate');
-    if (trk && (trk.ok || trk.err)) { if (g) g.remove(); return; }
+    // locked again if the tracker is gone (not heard from for 36 h) or a permission was taken back
+    const alive = trk && (trk.err || (trk.ok && (!trk.seen || TP.now() - trk.seen < 36 * 3600000)));
+    if (alive) { if (g) g.remove(); tripNudge(); return; }
     if (!trk) return;
     if (!g) {
       g = document.createElement('div'); g.id = 'tpGate';
@@ -1133,6 +1135,19 @@
     g.querySelector('#tpGateGo').href = setupLink();
   }
   setInterval(trackerGate, 4000);
+  // during a trip, if the tracker went quiet for 3 min: one big button brings it back (a tap is what Android needs)
+  function tripNudge() {
+    let b = document.getElementById('tpNudge');
+    const hs = tripSet(), quiet = trk && trk.ok && hs.length && (!trk.live || TP.now() - trk.live > 180000);
+    if (!quiet) { if (b) b.remove(); return; }
+    if (!b) {
+      b = document.createElement('a'); b.id = 'tpNudge';
+      b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:9998;display:block;text-align:center;padding:16px;border-radius:16px;background:#b3261e;color:#fff;font:700 18px Cairo,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);text-decoration:none';
+      b.textContent = '📍 التتبع واقف — اضغط هنا علشان العميل يشوفك';
+      document.body.appendChild(b);
+    }
+    b.href = `intent://run?h=${hs.join(',')}&day=${TP.dayKey(TP.now())}#Intent;scheme=tpsync;package=${TRK_PKG};S.browser_fallback_url=${encodeURIComponent(APK)};end`;
+  }
   // GPS watchdog (2 Dec): phones silently stop the GPS stream after the screen dims or the app was in the back —
   // during a trip, if no fresh fix for 20 s, restart it and ask for one now, so the customer's car keeps moving
   function gpsKick() {

@@ -1,0 +1,20 @@
+// End-to-end check of the tracker path with a throw-away anonymous user (prints only pass/fail).
+const KEY = 'AIzaSyCc1PzGa1_I2--vLpVciixSWxmjzL6ZfxI', DB = 'https://three-pyramids-d8ce7-default-rtdb.firebaseio.com/';
+const j = r => r.json().catch(() => ({}));
+const su = await j(await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + KEY, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{"returnSecureToken":true}' }));
+console.log('anon sign-up', su.localId ? 'OK' : 'FAIL ' + JSON.stringify(su.error || {}).slice(0, 120));
+const rf = await j(await fetch('https://securetoken.googleapis.com/v1/token?key=' + KEY, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + su.refreshToken }));
+console.log('refresh token -> id token', rf.id_token ? 'OK' : 'FAIL');
+const tk = rf.id_token, uid = su.localId, h = 'zztest' + Date.now();
+const st = async (name, p, want) => { const r = await p; console.log(name, r.status, r.status === want ? 'OK' : 'FAIL'); return r; };
+await st('trk write own', fetch(DB + 'trk/' + uid + '.json?auth=' + tk, { method: 'PATCH', body: JSON.stringify({ ok: true, seen: Date.now() }) }), 200);
+await st('trk read own', fetch(DB + 'trk/' + uid + '.json?auth=' + tk), 200);
+await st('trk read no-auth (must be refused)', fetch(DB + 'trk/' + uid + '.json'), 401);
+await st('trk write other user (must be refused)', fetch(DB + 'trk/someoneelse.json?auth=' + tk, { method: 'PATCH', body: '{"ok":true}' }), 401);
+await st('pos write', fetch(DB + 'pos/' + h + '.json?auth=' + tk, { method: 'PUT', body: JSON.stringify({ lat: 30.1, lng: 31.3, at: Date.now(), day: '2026-12-06', u: uid, hd: 90, kmh: 40 }) }), 200);
+await st('pos read by link (no auth)', fetch(DB + 'pos/' + h + '.json'), 200);
+await st('pos list all (must be refused)', fetch(DB + 'pos.json'), 401);
+await st('pos fake u (must be refused)', fetch(DB + 'pos/' + h + '.json?auth=' + tk, { method: 'PUT', body: JSON.stringify({ lat: 1, lng: 1, at: Date.now(), day: 'x', u: 'other' }) }), 401);
+await st('pos delete own', fetch(DB + 'pos/' + h + '.json?auth=' + tk, { method: 'DELETE' }), 200);
+await st('trk cleanup', fetch(DB + 'trk/' + uid + '.json?auth=' + tk, { method: 'DELETE' }), 200);
+await fetch('https://identitytoolkit.googleapis.com/v1/accounts:delete?key=' + KEY, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ idToken: tk }) });

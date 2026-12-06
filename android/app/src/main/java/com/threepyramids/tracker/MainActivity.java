@@ -73,7 +73,7 @@ public class MainActivity extends Activity {
         msg.setText("✅ تمام — التتبع جاهز\nبيشتغل لوحده مع كل رحلة ويقفل لوحده في آخرها");
         go.setText("ارجع لتطبيق الشغل");
         Store.schedule(this);
-        if (Store.ready(this)) new Thread(() -> Store.report(this, "{\"ok\":true,\"ver\":" + BuildConfigVer.V + ",\"at\":" + System.currentTimeMillis() + "}")).start();
+        if (Store.ready(this)) new Thread(() -> Store.report(this, "{\"ok\":true,\"ver\":" + BuildConfigVer.V + ",\"seen\":" + System.currentTimeMillis() + ",\"at\":" + System.currentTimeMillis() + "}")).start();
     }
   }
 

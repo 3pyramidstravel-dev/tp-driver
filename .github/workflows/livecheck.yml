@@ -9,4 +9,4 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - env: { FIREBASE_SA: '${{ secrets.FIREBASE_SA }}' }
-        run: node backend/livecheck.mjs
+        run: node backend/livecheck.mjs; node backend/rtdbtest.mjs

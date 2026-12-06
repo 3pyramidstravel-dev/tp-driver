@@ -12,6 +12,7 @@ public class SyncActivity extends Activity {
     if (u != null) Store.p(this).edit().putString("xh", MainActivity.n(u.getQueryParameter("h"))).putString("xday", MainActivity.n(u.getQueryParameter("day"))).apply();
     Store.schedule(this);
     if (Store.ready(this) && MainActivity.allSet(this)) Store.startTracking(this);
+    else if (Store.ready(this)) new Thread(() -> Store.report(this, "{\"ok\":false}")).start();
     finish();
     overridePendingTransition(0, 0);
   }

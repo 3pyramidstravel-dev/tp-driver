@@ -8,10 +8,15 @@ import android.content.Intent;
 public class Tick extends BroadcastReceiver {
   @Override public void onReceive(Context c, Intent i) {
     Store.schedule(c);
-    if (!Store.ready(c) || TrackService.running) return;
+    if (!Store.ready(c)) return;
     final PendingResult pr = goAsync();
     new Thread(() -> {
-      try { if (!Store.wanted(c).isEmpty()) Store.startTracking(c); } finally { pr.finish(); }
+      try {
+        // proof of life + whether the captain took a permission back (his app locks again until he fixes it)
+        boolean ok = MainActivity.allSet(c);
+        Store.report(c, "{\"ok\":" + ok + ",\"seen\":" + System.currentTimeMillis() + ",\"ver\":" + BuildConfigVer.V + "}");
+        if (ok && !TrackService.running && !Store.wanted(c).isEmpty()) Store.startTracking(c);
+      } finally { pr.finish(); }
     }).start();
   }
 }
