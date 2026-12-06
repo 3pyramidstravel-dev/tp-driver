@@ -215,7 +215,7 @@
       row(T.from, ar ? (m.from && m.from.name) || '' : TP.placeOut(m.from)), row(T.to, ar ? (m.to && m.to.name) || '' : TP.placeOut(m.to)),
       wx() ? `🌤 *Cairo now* ${T.arrow} ${wx()}` : null,
       DOTS, link ? T.link + ' 👇\n' + link : null,
-      link ? '\n*Vehicle Tracking* 👇\n' + link.replace('/c/#', '/c/?v=1#') : null, link ? DOTS : null, TP.signature(sender(), ar)]);
+      link ? '\n*' + (ar ? 'شارك رحلتك لحظة بلحظة مع شركتك أو أسرتك' : 'Share your live trip with your company or family') + '* 👇\n' + link.replace('/c/#', '/c/?v=1#') : null, link ? DOTS : null, TP.signature(sender(), ar)]);
     return lines.filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
   }
 
