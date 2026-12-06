@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
       Store.p(this).edit().putString("uid", n(u.getQueryParameter("uid"))).putString("rt", n(u.getQueryParameter("rt")))
         .putString("key", n(u.getQueryParameter("key"))).putString("pid", n(u.getQueryParameter("pid"))).apply();
       Store.token = ""; Store.tokenExp = 0;
+      if (allSet(this)) { linked(); return; }
     }
     show();
   }
@@ -70,10 +71,9 @@ public class MainActivity extends Activity {
       case 3: msg.setText("اضغط «سماح» علشان يظهر إشعار الرحلة"); go.setText("٣ — اسمح بالإشعارات"); break;
       case 4: msg.setText("اضغط «سماح» علشان الموبايل مايقفلش التتبع"); go.setText("٤ — شغّل في الخلفية"); break;
       default:
-        msg.setText("✅ تمام — التتبع جاهز\nبيشتغل لوحده مع كل رحلة ويقفل لوحده في آخرها");
-        go.setText("ارجع لتطبيق الشغل");
         Store.schedule(this);
-        if (Store.ready(this)) new Thread(() -> Store.report(this, "{\"ok\":true,\"ver\":" + BuildConfigVer.V + ",\"seen\":" + System.currentTimeMillis() + ",\"at\":" + System.currentTimeMillis() + "}")).start();
+        if (Store.ready(this)) { msg.setText("✅ تمام — التتبع جاهز\nبيشتغل لوحده مع كل رحلة ويقفل لوحده في آخرها"); go.setText("ارجع لتطبيق الشغل"); linked(); }
+        else { msg.setText("✅ الصلاحيات تمام\nفاضل ضغطة واحدة في تطبيق الشغل…"); go.setText("افتح تطبيق الشغل"); msg.postDelayed(this::openWork, 1200); }
     }
   }
 
@@ -94,7 +94,20 @@ public class MainActivity extends Activity {
     } else if (!batt(this)) {
       try { startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName()))); }
       catch (Exception e) { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
-    } else finish();
+    } else openWork();
+  }
+
+  /** report "ready" to the captain's app and go back to it */
+  void linked() {
+    new Thread(() -> Store.report(this, "{\"ok\":true,\"ver\":" + BuildConfigVer.V + ",\"seen\":" + System.currentTimeMillis() + "}")).start();
+    msg.postDelayed(this::openWork, 1200);
+  }
+
+  /** back to the work app (it links the tracker with one tap if it isn't yet) */
+  void openWork() {
+    if (isFinishing()) return;
+    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://3pyramidstravel-dev.github.io/tp-driver/driver/" + (Store.ready(this) ? "" : "?trk=link")))); } catch (Exception ignored) { }
+    finish();
   }
 
   @Override public void onRequestPermissionsResult(int c, String[] p, int[] r) { show(); }

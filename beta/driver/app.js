@@ -1138,7 +1138,7 @@
       g = document.createElement('div'); g.id = 'tpGate';
       g.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f7f1e8;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;font-family:Cairo,sans-serif;overflow:auto';
       g.innerHTML = '<div style="font-size:56px">📍</div><h2 style="color:#6e1a1e;margin:8px 0">فعّل تتبع العربية — مرة واحدة</h2>'
-        + '<ol style="text-align:right;font-size:17px;line-height:2;margin:6px 0 18px;padding-right:22px"><li>اضغط الزرار تحت</li><li>لو نزل ملف: افتحه واضغط <b>تثبيت</b> وارجع هنا واضغط الزرار تاني</li><li>جوه تطبيق التتبع اضغط الزرار الأحمر <b>4 مرات</b> واسمح بكل حاجة</li><li>اضغط <b>ارجع لتطبيق الشغل</b></li></ol>'
+        + '<ol style="text-align:right;font-size:17px;line-height:2;margin:6px 0 18px;padding-right:22px"><li>اضغط <b>فعّل التتبع</b> — هينزل ملف</li><li>افتح الملف واضغط <b>تثبيت</b> وبعدين <b>فتح</b></li><li>اضغط الزرار الأحمر <b>4 مرات</b> واسمح بكل حاجة</li><li>هيرجعك هنا لوحده — اضغط <b>فعّل التتبع</b> ضغطة أخيرة</li></ol>'
         + '<a id="tpGateGo" style="display:block;width:100%;max-width:420px;padding:18px;border-radius:18px;background:#6e1a1e;color:#fff;font-size:20px;font-weight:700;text-decoration:none">فعّل التتبع</a>'
         + '<button id="tpGateLater" style="margin-top:16px;background:none;border:0;color:#777;font:15px Cairo,sans-serif;text-decoration:underline;visibility:hidden">أكمل بعدين (هيتبلّغ للإدارة)</button>';
       document.body.appendChild(g);
