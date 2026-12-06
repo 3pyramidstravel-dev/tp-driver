@@ -1115,6 +1115,13 @@
   }
   // a tap on any button counts: Android lets the page open the tracker only right after a tap
   document.addEventListener('click', () => { setTimeout(() => syncTracker(false), 1500); setTimeout(() => syncTracker(false), 4000); }, true);
+  /** a tracking breach goes to the management as a report (once a day per kind) — the captain keeps working */
+  function violation(what) {
+    const k = 'tpViol:' + TP.dayKey(TP.now()) + ':' + what;
+    try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (e) { return; }
+    const busy = tripSet().length ? ' — وعنده رحلة دلوقتي' : '';
+    TP.fb.add('incidents', { driverId: me(), driverName: (S.person && S.person.name) || '', phone: (S.person && S.person.phone) || '', kind: 'other', note: '📍 مخالفة تتبع: ' + what + busy, at: TP.now(), status: 'open', createdAt: TP.fb.ts() }).catch(() => {});
+  }
   function trackerGate() {
     if (!isAndroid || !TP.fb.user() || !me()) return;
     if (!trkSub && TP.fb.rtOn) trkSub = TP.fb.rtOn('trk/' + TP.fb.user().uid, v => { trk = v || { ok: false }; trackerGate(); }, () => { trk = trk || { ok: false, err: true }; });
@@ -1123,14 +1130,20 @@
     const alive = trk && (trk.err || (trk.ok && (!trk.seen || TP.now() - trk.seen < 36 * 3600000)));
     if (alive) { if (g) g.remove(); tripNudge(); return; }
     if (!trk) return;
+    if (tripSet().length) violation('عنده رحلة والتتبع مش متفعّل');
+    if (sessionStorage.getItem('tpGateLater')) return;
     if (!g) {
+      // steps screen on every opening until the tracker is set — never a lock: "later" appears after a few seconds,
+      // and putting it off is reported to the management (once a day)
       g = document.createElement('div'); g.id = 'tpGate';
-      g.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f7f1e8;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;font-family:Cairo,sans-serif';
-      g.innerHTML = '<div style="font-size:64px">📍</div><h2 style="color:#6e1a1e;margin:12px 0">خطوة واحدة قبل ما تشتغل</h2>'
-        + '<p style="font-size:18px;line-height:1.8;margin:0 0 22px">فعّل <b>تتبع العربية</b> علشان العميل يشوفك على الخريطة طول الرحلة.<br>بتتعمل مرة واحدة بس.</p>'
+      g.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f7f1e8;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;font-family:Cairo,sans-serif;overflow:auto';
+      g.innerHTML = '<div style="font-size:56px">📍</div><h2 style="color:#6e1a1e;margin:8px 0">فعّل تتبع العربية — مرة واحدة</h2>'
+        + '<ol style="text-align:right;font-size:17px;line-height:2;margin:6px 0 18px;padding-right:22px"><li>اضغط الزرار تحت</li><li>لو نزل ملف: افتحه واضغط <b>تثبيت</b> وارجع هنا واضغط الزرار تاني</li><li>جوه تطبيق التتبع اضغط الزرار الأحمر <b>4 مرات</b> واسمح بكل حاجة</li><li>اضغط <b>ارجع لتطبيق الشغل</b></li></ol>'
         + '<a id="tpGateGo" style="display:block;width:100%;max-width:420px;padding:18px;border-radius:18px;background:#6e1a1e;color:#fff;font-size:20px;font-weight:700;text-decoration:none">فعّل التتبع</a>'
-        + '<p style="font-size:15px;color:#666;margin-top:18px;line-height:1.7">لو نزل ملف: افتحه واضغط <b>تثبيت</b>، وبعدين ارجع هنا واضغط الزرار تاني.<br>جوه التطبيق اضغط الزرار الأحمر 4 مرات واسمح بكل حاجة.</p>';
+        + '<button id="tpGateLater" style="margin-top:16px;background:none;border:0;color:#777;font:15px Cairo,sans-serif;text-decoration:underline;visibility:hidden">أكمل بعدين (هيتبلّغ للإدارة)</button>';
       document.body.appendChild(g);
+      setTimeout(() => { const l = g.querySelector('#tpGateLater'); if (l) l.style.visibility = 'visible'; }, 8000);
+      g.querySelector('#tpGateLater').onclick = () => { try { sessionStorage.setItem('tpGateLater', '1'); } catch (e) { /* ignore */ } g.remove(); violation('أجّل تفعيل تتبع العربية'); };
     }
     g.querySelector('#tpGateGo').href = setupLink();
   }
@@ -1140,6 +1153,7 @@
     let b = document.getElementById('tpNudge');
     const hs = tripSet(), quiet = trk && trk.ok && hs.length && (!trk.live || TP.now() - trk.live > 180000);
     if (!quiet) { if (b) b.remove(); return; }
+    if (trk.live && TP.now() - trk.live > 600000) violation('التتبع وقف أكتر من 10 دقايق أثناء الرحلة');
     if (!b) {
       b = document.createElement('a'); b.id = 'tpNudge';
       b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:9998;display:block;text-align:center;padding:16px;border-radius:16px;background:#b3261e;color:#fff;font:700 18px Cairo,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);text-decoration:none';
