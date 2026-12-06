@@ -204,8 +204,16 @@
         esri.on('tileerror', () => { if (++fails === 3) { m.removeLayer(esri); osm().addTo(m); } });
         // live traffic (TomTom, free, no card) over the map when a key is set — green / orange / red on the roads
         if (window.TP_TOMTOM_KEY) {
-          L.tileLayer('https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=' + encodeURIComponent(window.TP_TOMTOM_KEY), { maxZoom: 20, attribution: '© TomTom' }).addTo(m);
-          L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?thickness=12&key=' + encodeURIComponent(window.TP_TOMTOM_KEY), { maxZoom: 20, maxNativeZoom: 18, opacity: .9, zIndex: 5 }).addTo(m);
+          // sharp (retina) TomTom street map + a real satellite view the viewer can switch to; live traffic on both
+          const K = encodeURIComponent(window.TP_TOMTOM_KEY), hi = (window.devicePixelRatio || 1) > 1;
+          const street = L.tileLayer('https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: 512, zoomOffset: -1, maxZoom: 20, detectRetina: false, attribution: '© TomTom' }).addTo(m);
+          const sat = L.layerGroup([
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery © Esri' }),
+            L.tileLayer('https://api.tomtom.com/map/1/tile/labels/main/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: 512, zoomOffset: -1, maxZoom: 20, zIndex: 4 })
+          ]);
+          L.tileLayer('https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?thickness=12&tileSize=512&key=' + K, { tileSize: 512, zoomOffset: -1, maxZoom: 20, maxNativeZoom: 18, opacity: .9, zIndex: 5 }).addTo(m);
+          L.control.layers({ '🗺️ Map': street, '🛰️ Satellite': sat }, null, { position: 'topright', collapsed: false }).addTo(m);
+          void hi;
         }
         const car = L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: 'c-mk', html: CAR_SVG, iconSize: [44, 44], iconAnchor: [22, 22] }), keyboard: false, zIndexOffset: 1000 }).addTo(m);
         const me = target ? L.marker([target.lat, target.lng], { icon: L.divIcon({ className: 'c-mk', html: PIN_SVG, iconSize: [34, 44], iconAnchor: [17, 42] }), keyboard: false }).addTo(m) : null;
