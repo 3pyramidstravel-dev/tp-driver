@@ -121,8 +121,15 @@
       mp.car.setLatLng([cur.lat, cur.lng]); mp.at = cur;
       if (mp.line && mp.target && !mp.routed) mp.line.setLatLngs([[cur.lat, cur.lng], [mp.target.lat, mp.target.lng]]);
       if (k < 1) mp.anim = requestAnimationFrame(step);
+      else follow(mp, cur);
     };
     mp.anim = requestAnimationFrame(step);
+  }
+  /** the camera follows the car like Uber; if the viewer moves the map himself, it waits 20 s, then follows again */
+  function follow(mp, cur) {
+    if (!mp || !mp.m || (mp.userAt && Date.now() - mp.userAt < 20000)) return;
+    const b = mp.m.getBounds().pad(-0.25);
+    if (!b.contains([cur.lat, cur.lng])) mp.m.panTo([cur.lat, cur.lng], { animate: true, duration: 0.8 });
   }
   async function drawMap(d, pos, s) {
     let el = TP.$('#cMap'); if (!el || !pos) return;
@@ -145,6 +152,11 @@
         const line = target ? L.polyline([[pos.lat, pos.lng], [target.lat, target.lng]], { color: '#7a1f22', weight: 3, opacity: .55, dashArray: '2 8', lineCap: 'round' }).addTo(m) : null;
         const road = target ? { under: L.polyline([], { color: '#fff', weight: 9, opacity: .9, lineCap: 'round', lineJoin: 'round' }).addTo(m), over: L.polyline([], { color: '#1f2a37', weight: 5, opacity: .9, lineCap: 'round', lineJoin: 'round' }).addTo(m), at: 0 } : null;
         st.map = { el, m, fitted: false, car, me, line, road, target, s, at: { lat: pos.lat, lng: pos.lng }, deg: 0, anim: 0 };
+        m.on('dragstart', () => { st.map && (st.map.userAt = Date.now()); });
+        m.on('zoomstart', e => { if (e && e.originalEvent !== undefined) st.map && (st.map.userAt = Date.now()); });
+        // 🎯 bring the car back to the middle
+        const C = L.Control.extend({ options: { position: 'bottomright' }, onAdd: () => { const b = L.DomUtil.create('button', 'c-recenter'); b.type = 'button'; b.textContent = '🎯'; b.title = 'Center the car'; b.style.cssText = 'width:44px;height:44px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:22px;cursor:pointer'; L.DomEvent.on(b, 'click', ev => { L.DomEvent.stop(ev); const mp = st.map; if (mp) { mp.userAt = 0; mp.m.setView([mp.at.lat, mp.at.lng], Math.max(mp.m.getZoom(), 16), { animate: true }); } }); return b; } });
+        m.addControl(new C());
       }
       moveCar(pos);
       roadRoute(pos);
