@@ -131,10 +131,64 @@
     const b = mp.m.getBounds().pad(-0.25);
     if (!b.contains([cur.lat, cur.lng])) mp.m.panTo([cur.lat, cur.lng], { animate: true, duration: 0.8 });
   }
+  /* ---------- Google Maps with live traffic (when a key is set); same car, glide and follow as the free map ---------- */
+  let gLoad = null;
+  function loadGoogle() {
+    if (window.google && google.maps && google.maps.Map) return Promise.resolve(google.maps);
+    gLoad = gLoad || new Promise((ok, no) => {
+      window.__tpG = () => ok(google.maps);
+      const sc = document.createElement('script');
+      sc.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(window.TP_GMAPS_KEY) + '&v=weekly&loading=async&callback=__tpG';
+      sc.async = true; sc.onerror = () => no(new Error('gmaps')); document.head.appendChild(sc);
+      setTimeout(() => no(new Error('gmaps-timeout')), 15000);
+    });
+    return gLoad;
+  }
+  async function drawGoogle(d, pos, s, target) {
+    let el = TP.$('#cMap');
+    const G = await loadGoogle();
+    el = TP.$('#cMap'); if (!el) return;
+    if (st.map && st.map.el !== el) { el.replaceWith(st.map.el); el = st.map.el; }
+    if (!st.map) {
+      const map = new G.Map(el, { center: { lat: pos.lat, lng: pos.lng }, zoom: 15, disableDefaultUI: true, zoomControl: true, gestureHandling: 'greedy', clickableIcons: false });
+      new G.TrafficLayer().setMap(map);
+      // the car: an HTML overlay so it keeps the same look and turns with the road
+      class Car extends G.OverlayView {
+        constructor(p) { super(); this.p = p; this.div = document.createElement('div'); this.div.className = 'c-mk'; this.div.style.cssText = 'position:absolute;width:58px;height:58px;transform:translate(-50%,-50%);z-index:9'; this.div.innerHTML = CAR_SVG; }
+        onAdd() { this.getPanes().overlayMouseTarget.appendChild(this.div); }
+        draw() { const pt = this.getProjection() && this.getProjection().fromLatLngToDivPixel(new G.LatLng(this.p[0], this.p[1])); if (pt) { this.div.style.left = pt.x + 'px'; this.div.style.top = pt.y + 'px'; } }
+        onRemove() { this.div.remove(); }
+        setLatLng(p) { this.p = p; this.draw(); }
+        getElement() { return this.div; }
+      }
+      const car = new Car([pos.lat, pos.lng]); car.setMap(map);
+      const poly = o => { const l = new G.Polyline(Object.assign({ map, path: [] }, o)); l.setLatLngs = a => l.setPath(a.map(x => ({ lat: x[0], lng: x[1] }))); return l; };
+      const me = target ? new G.Marker({ map, position: { lat: target.lat, lng: target.lng }, icon: { url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(PIN_SVG.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ')), scaledSize: new G.Size(34, 44), anchor: new G.Point(17, 42) } }) : null;
+      const line = target ? poly({ strokeColor: '#7a1f22', strokeOpacity: .55, strokeWeight: 3 }) : null;
+      if (line) line.setLatLngs([[pos.lat, pos.lng], [target.lat, target.lng]]);
+      const road = target ? { under: poly({ strokeColor: '#ffffff', strokeOpacity: .95, strokeWeight: 10, zIndex: 1 }), over: poly({ strokeColor: '#1a73e8', strokeOpacity: 1, strokeWeight: 6, zIndex: 2 }), at: 0 } : null;
+      // a small adapter so moveCar / roadRoute / follow work unchanged
+      const m = {
+        g: map,
+        getBounds: () => ({ pad: k => ({ contains: p => { const b = map.getBounds(); if (!b) return true; const ne = b.getNorthEast(), sw = b.getSouthWest(), dy = (ne.lat() - sw.lat()) * -k, dx = (ne.lng() - sw.lng()) * -k; return p[0] < ne.lat() - dy && p[0] > sw.lat() + dy && p[1] < ne.lng() - dx && p[1] > sw.lng() + dx; } }) }),
+        panTo: p => map.panTo({ lat: p[0], lng: p[1] }),
+        removeLayer: x => x && x.setMap && x.setMap(null),
+        remove: () => { car.setMap(null); },
+        invalidateSize: () => {}
+      };
+      st.map = { el, m, fitted: false, car, me, line, road, target, s, at: { lat: pos.lat, lng: pos.lng }, deg: 0, anim: 0 };
+      map.addListener('dragstart', () => { st.map && (st.map.userAt = Date.now()); });
+      if (target) { const b = new G.LatLngBounds(); b.extend({ lat: pos.lat, lng: pos.lng }); b.extend({ lat: target.lat, lng: target.lng }); map.fitBounds(b, 48); }
+      st.map.fitted = true;
+    }
+    moveCar(pos);
+    roadRoute(pos);
+  }
   async function drawMap(d, pos, s) {
     let el = TP.$('#cMap'); if (!el || !pos) return;
     const target = s === 'picked' ? (d.kind === 'line' ? (d.factoryLoc || null) : (d.toLoc || null)) : (d.kind === 'line' ? d.pointLoc : d.fromLoc);
     if (st.map && st.map.s !== s) { try { st.map.m.remove(); } catch (e) { /* gone */ } st.map = null; }
+    if (window.TP_GMAPS_KEY && !st.gFail) { try { return await drawGoogle(d, pos, s, target); } catch (e) { st.gFail = true; } }
     try {
       const L = await loadLeaflet();
       el = TP.$('#cMap'); if (!el) return;
@@ -154,9 +208,6 @@
         st.map = { el, m, fitted: false, car, me, line, road, target, s, at: { lat: pos.lat, lng: pos.lng }, deg: 0, anim: 0 };
         m.on('dragstart', () => { st.map && (st.map.userAt = Date.now()); });
         m.on('zoomstart', e => { if (e && e.originalEvent !== undefined) st.map && (st.map.userAt = Date.now()); });
-        // 🎯 bring the car back to the middle
-        const C = L.Control.extend({ options: { position: 'bottomright' }, onAdd: () => { const b = L.DomUtil.create('button', 'c-recenter'); b.type = 'button'; b.textContent = '🎯'; b.title = 'Center the car'; b.style.cssText = 'width:44px;height:44px;border-radius:50%;border:0;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:22px;cursor:pointer'; L.DomEvent.on(b, 'click', ev => { L.DomEvent.stop(ev); const mp = st.map; if (mp) { mp.userAt = 0; mp.m.setView([mp.at.lat, mp.at.lng], Math.max(mp.m.getZoom(), 16), { animate: true }); } }); return b; } });
-        m.addControl(new C());
       }
       moveCar(pos);
       roadRoute(pos);
