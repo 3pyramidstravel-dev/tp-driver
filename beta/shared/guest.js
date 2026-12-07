@@ -226,7 +226,7 @@
       wxAt(m.day, m.time) ? row(ar ? 'الحرارة وقت وصولك' : 'Cairo on your arrival', wxAt(m.day, m.time)) : (wx() ? row(ar ? 'القاهرة دلوقتي' : 'Cairo now', WX.t + '°C') : null),
       DOTS, link ? P + T.link + ' ▾\n' + link : null,
       link ? '\n' + P + '*' + (ar ? 'شارك رحلتك لحظة بلحظة مع شركتك أو أسرتك' : 'Share your live trip with your company or family') + '* ▾\n' + link.replace('/c/#', '/c/?v=1#') : null, link ? DOTS : null, ar ? TP.signature(sender(), ar) : cardSig(sender()), P + 'www.3Pyramidstravel.com']);
-    return lines.filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
+    return lines.filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n').split('\n').map(l => ar || !l || l[0] === LRM ? l : LRM + l).join('\n');
   }
 
   /** Arabic text → the guest's language (signed-in staff or drivers only). */
