@@ -190,9 +190,12 @@
   };
   // Cairo temperature for the guest's message (Open-Meteo — free, no key); fetched ahead, the message is built at once
   let WX = null;
+  let HR = {};
+  const wxAt = (day, time) => /^\d{2}:\d{2}$/.test(time || '') && HR[day + 'T' + time.slice(0, 2)] !== undefined ? HR[day + 'T' + time.slice(0, 2)] + '°C' : '';
   function loadWx() {
-    fetch('https://api.open-meteo.com/v1/forecast?latitude=30.04&longitude=31.24&current=temperature_2m,weather_code&timezone=Africa%2FCairo')
-      .then(r => r.json()).then(j => { const c = j && j.current; if (c && isFinite(c.temperature_2m)) WX = { t: Math.round(c.temperature_2m), w: c.weather_code, at: Date.now() }; }).catch(() => {});
+    fetch('https://api.open-meteo.com/v1/forecast?latitude=30.04&longitude=31.24&current=temperature_2m,weather_code&hourly=temperature_2m&forecast_days=16&timezone=Africa%2FCairo')
+      .then(r => r.json()).then(j => { const c = j && j.current; if (c && isFinite(c.temperature_2m)) WX = { t: Math.round(c.temperature_2m), w: c.weather_code, at: Date.now() };
+        const h = j && j.hourly; if (h && h.time) { HR = {}; h.time.forEach((t, i) => { if (isFinite(h.temperature_2m[i])) HR[t.slice(0, 13)] = Math.round(h.temperature_2m[i]); }); } }).catch(() => {});
   }
   loadWx(); setInterval(loadWx, 30 * 60000);
   const wx = () => { if (!WX || Date.now() - WX.at > 3 * 3600000) return ''; const w = WX.w; const ic = w === 0 ? '☀️' : w <= 3 ? '⛅' : w <= 48 ? '🌫️' : w <= 67 ? '🌧️' : w <= 82 ? '🌦️' : '⛈️'; return `${WX.t}°C ${ic}`; };
@@ -204,19 +207,19 @@
     const capName = d ? (ar ? d.name : ((d.nameEn || '').trim() || TP.enName(d.name))) : (drv || '');
     const carTxt = v && v.model ? (ar ? v.model : ((v.modelEn || '').trim() || TP.enName(v.model))) : '';
     const ms = TP.ops.cairoMs(m.day, m.time || '12:00'), hasT = /^\d{2}:\d{2}$/.test(m.time || '');
-    const row = (k, val) => val ? `*${k}* ${T.arrow} ${val}` : null;                       // an empty row is left out (no blank line)
-    const DOTS = '.........................';
+    const row = (k, val) => val ? `${P}*${k}* ${ar ? T.arrow : '▸'} ${val}` : null;                       // an empty row is left out (no blank line)
+    const DOTS = '━━━━━━━━━━━━━━━━━━━━', P = ar ? '' : LRM;
     const clsC = m.cls === 'c', capL = clsC && T.cap === 'Captain' ? 'Driver' : T.cap;
-    const head = clsC ? [(ar ? RLM : '') + '*Driver Information*', ''] : [(ar ? RLM : '') + '*VIP TRANSPORTATION*', '', T.greet.replace('{n}', salute(c, L)), ''];
+    const head = clsC ? [(ar ? RLM : '') + '*Driver Information*', ''] : [DOTS, (ar ? RLM : P) + '*VIP TRANSPORTATION*', DOTS, P + T.greet.replace('{n}', salute(c, L)).replace(/\n/g, '\n' + P), ''];
     const lines = head.concat([
       row(capL, capName), row(T.ph, d && d.phone ? (ar ? LRM : '') + intl(d.phone) : ''), row(T.car, carTxt ? carTxt + (clsC ? ' — Class C' : '') : (clsC ? 'Class C' : '')),
       row(T.date, ar ? TP.fmtDay(m.day + 'T12:00:00') : I().fmtDay(L, ms)), row(T.time, hasT ? (ar ? TP.ops.hm12(m.time) : I().fmtTime(L, ms)) : ''),
       row(T.fl, m.type === 'airport' && fl.no ? fl.no + (fl.terminal ? ` — ${T.term} ${fl.terminal}` : '') : ''),
       row(T.term, m.type === 'airport' && !fl.no && fl.terminal ? fl.terminal : ''),
       row(T.from, ar ? (m.from && m.from.name) || '' : TP.placeOut(m.from)), row(T.to, ar ? (m.to && m.to.name) || '' : TP.placeOut(m.to)),
-      wx() ? `🌤 *Cairo now* ${T.arrow} ${wx()}` : null,
-      DOTS, link ? T.link + ' 👇\n' + link : null,
-      link ? '\n*' + (ar ? 'شارك رحلتك لحظة بلحظة مع شركتك أو أسرتك' : 'Share your live trip with your company or family') + '* 👇\n' + link.replace('/c/#', '/c/?v=1#') : null, link ? DOTS : null, TP.signature(sender(), ar)]);
+      wxAt(m.day, m.time) ? row(ar ? 'الحرارة وقت وصولك' : 'Cairo on your arrival', wxAt(m.day, m.time)) : (wx() ? row(ar ? 'القاهرة دلوقتي' : 'Cairo now', WX.t + '°C') : null),
+      DOTS, link ? P + T.link + ' ▾\n' + link : null,
+      link ? '\n' + P + '*' + (ar ? 'شارك رحلتك لحظة بلحظة مع شركتك أو أسرتك' : 'Share your live trip with your company or family') + '* ▾\n' + link.replace('/c/#', '/c/?v=1#') : null, link ? DOTS : null, TP.signature(sender(), ar), P + 'www.3Pyramidstravel.com']);
     return lines.filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
   }
 
