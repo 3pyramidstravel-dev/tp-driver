@@ -200,6 +200,11 @@
   loadWx(); setInterval(loadWx, 30 * 60000);
   const wx = () => { if (!WX || Date.now() - WX.at > 3 * 3600000) return ''; const w = WX.w; const ic = w === 0 ? '☀️' : w <= 3 ? '⛅' : w <= 48 ? '🌫️' : w <= 67 ? '🌧️' : w <= 82 ? '🌦️' : '⛈️'; return `${WX.t}°C ${ic}`; };
   TP.cairoTemp = wx;
+  function cardSig(person) {
+    const own = String((person && person.name) || '').split(/\s*[-–—(|]\s*/)[0].trim();
+    if (!person || person.type !== 'staff') return LRM + '_Three Pyramids Travel_';
+    return LRM + '*' + ((person.nameEn || '').trim() || TP.enName(own)) + '*\n' + LRM + (TITLES[person.role] || 'Operations Team') + ' · Three Pyramids Travel';
+  }
   function rideCard(m, c, link, drv) {
     const L = custL(c), T = CARD[L] || CARD.en, ar = L === 'ar', fl = m.flight || {};
     const d = drv && typeof drv === 'object' ? drv : null;
@@ -210,16 +215,17 @@
     const row = (k, val) => val ? `${P}*${k}* ${ar ? T.arrow : '▸'} ${val}` : null;                       // an empty row is left out (no blank line)
     const DOTS = '━━━━━━━━━━━━━━━━━━━━', P = ar ? '' : LRM;
     const clsC = m.cls === 'c', capL = clsC && T.cap === 'Captain' ? 'Driver' : T.cap;
-    const head = clsC ? [(ar ? RLM : '') + '*Driver Information*', ''] : [DOTS, (ar ? RLM : P) + '*VIP TRANSPORTATION*', DOTS, P + T.greet.replace('{n}', salute(c, L)).replace(/\n/g, '\n' + P), ''];
+    const head = clsC ? [(ar ? RLM : '') + '*Driver Information*', ''] : [DOTS, (ar ? RLM : P) + '*VIP TRANSPORTATION*', DOTS, (ar ? T.greet.replace('{n}', salute(c, L)) : P + T.greet.split('\n')[0].replace(' 🌹', '').replace('{n}', salute(c, L))), ''];
     const lines = head.concat([
-      row(capL, capName), row(T.ph, d && d.phone ? (ar ? LRM : '') + intl(d.phone) : ''), row(T.car, carTxt ? carTxt + (clsC ? ' — Class C' : '') : (clsC ? 'Class C' : '')),
-      row(T.date, ar ? TP.fmtDay(m.day + 'T12:00:00') : I().fmtDay(L, ms)), row(T.time, hasT ? (ar ? TP.ops.hm12(m.time) : I().fmtTime(L, ms)) : ''),
+      row(capL, capName), row(ar ? T.ph : (L === 'en' ? 'Contact' : T.ph), d && d.phone ? (ar ? LRM : '') + intl(d.phone) : ''), row(T.car, carTxt ? carTxt + (clsC ? ' — Class C' : '') : (clsC ? 'Class C' : '')),
+      ...(ar ? [row(T.date, TP.fmtDay(m.day + 'T12:00:00')), row(T.time, hasT ? TP.ops.hm12(m.time) : '')]
+        : [row(T.date, new Date(m.day + 'T12:00:00Z').toLocaleDateString(L === 'en' ? 'en-GB' : L, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) + (hasT ? ' · ' + I().fmtTime(L, ms) : ''))]),
       row(T.fl, m.type === 'airport' && fl.no ? fl.no + (fl.terminal ? ` — ${T.term} ${fl.terminal}` : '') : ''),
       row(T.term, m.type === 'airport' && !fl.no && fl.terminal ? fl.terminal : ''),
       row(T.from, ar ? (m.from && m.from.name) || '' : TP.placeOut(m.from)), row(T.to, ar ? (m.to && m.to.name) || '' : TP.placeOut(m.to)),
       wxAt(m.day, m.time) ? row(ar ? 'الحرارة وقت وصولك' : 'Cairo on your arrival', wxAt(m.day, m.time)) : (wx() ? row(ar ? 'القاهرة دلوقتي' : 'Cairo now', WX.t + '°C') : null),
       DOTS, link ? P + T.link + ' ▾\n' + link : null,
-      link ? '\n' + P + '*' + (ar ? 'شارك رحلتك لحظة بلحظة مع شركتك أو أسرتك' : 'Share your live trip with your company or family') + '* ▾\n' + link.replace('/c/#', '/c/?v=1#') : null, link ? DOTS : null, TP.signature(sender(), ar), P + 'www.3Pyramidstravel.com']);
+      link ? '\n' + P + '*' + (ar ? 'شارك رحلتك لحظة بلحظة مع شركتك أو أسرتك' : 'Share your live trip with your company or family') + '* ▾\n' + link.replace('/c/#', '/c/?v=1#') : null, link ? DOTS : null, ar ? TP.signature(sender(), ar) : cardSig(sender()), P + 'www.3Pyramidstravel.com']);
     return lines.filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n');
   }
 
