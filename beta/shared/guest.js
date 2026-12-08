@@ -203,7 +203,7 @@
   function cardSig(person) {
     const own = String((person && person.name) || '').split(/\s*[-–—(|]\s*/)[0].trim();
     if (!person || person.type !== 'staff') return LRM + '_Three Pyramids Travel_';
-    return LRM + '*' + ((person.nameEn || '').trim() || TP.enName(own)) + '*\n' + LRM + (TITLES[person.role] || 'Operations Team') + ' · Three Pyramids Travel';
+    return LRM + '*' + ((person.nameEn || '').trim() || TP.enName(own)) + '*\n' + LRM + (TITLES[person.role] || 'Operations Team') + '\n' + LRM + 'Three Pyramids Travel';
   }
   function rideCard(m, c, link, drv) {
     const L = custL(c), T = CARD[L] || CARD.en, ar = L === 'ar', fl = m.flight || {};
@@ -225,7 +225,7 @@
       row(T.from, ar ? (m.from && m.from.name) || '' : TP.placeOut(m.from)), row(T.to, ar ? (m.to && m.to.name) || '' : TP.placeOut(m.to)),
       wxAt(m.day, m.time) ? row(ar ? 'الحرارة وقت وصولك' : 'Cairo on your arrival', wxAt(m.day, m.time)) : (wx() ? row(ar ? 'القاهرة دلوقتي' : 'Cairo now', WX.t + '°C') : null),
       DOTS, link ? P + T.link + ' ▾\n' + link : null,
-      link ? '\n' + P + '*' + (ar ? 'شارك رحلتك لحظة بلحظة مع شركتك أو أسرتك' : 'Share your live trip with your company or family') + '* ▾\n' + link.replace('/c/#', '/c/?v=1#') : null, link ? DOTS : null, ar ? TP.signature(sender(), ar) : cardSig(sender()), P + 'www.3Pyramidstravel.com']);
+      link ? (ar ? '\n' : '') + P + '*' + (ar ? 'شارك رحلتك لحظة بلحظة مع شركتك أو أسرتك' : 'Share your live trip with your company or family') + '* ▾\n' + link.replace('/c/#', '/c/?v=1#') : null, link ? DOTS : null, ar ? TP.signature(sender(), ar) : cardSig(sender()), P + 'www.3Pyramidstravel.com']);
     return lines.filter(x => x !== null).join('\n').replace(/\n{3,}/g, '\n\n').split('\n').map(l => ar || !l || l[0] === LRM ? l : LRM + l).join('\n');
   }
 
