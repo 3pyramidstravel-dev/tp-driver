@@ -63,7 +63,7 @@
   function form() {
     const r = st.reg, left = Math.max(0, (r.lim || 0) - (r.n || 0));
     card(`<div class="c-hello">أهلاً بحضرتك 🌹</div>
-      <p class="c-sub">ده تسجيل ركاب <b>${esc(r.lineName || 'الخط')}</b>${r.factoryName ? ` — ${esc(r.factoryName)}` : ''}.<br>اكتب بياناتك وحدد مكان بيتك، وهيوصلك لينك متابعة عربيتك.</p>
+      <p class="c-sub">ده تسجيل ضيوف <b>${esc(r.lineName || 'الخط')}</b>${r.factoryName ? ` — ${esc(r.factoryName)}` : ''}.<br>اكتب بياناتك وحدد مكان بيتك، وهيوصلك لينك متابعة عربيتك.</p>
       <div class="r-seats">الأماكن الفاضية: <b>${left}</b></div>
       <label class="fld">الاسم<input class="input" id="rName" maxlength="60" autocomplete="name" placeholder="الاسم بالكامل"></label>
       <label class="fld">رقم الموبايل (واتساب)<input class="input" id="rPhone" inputmode="tel" dir="ltr" maxlength="20" autocomplete="tel" placeholder="01xxxxxxxxx"></label>
