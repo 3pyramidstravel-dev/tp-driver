@@ -62,6 +62,8 @@
     on(TP.fb.onCol('dayOff', { where: [['day', '>=', today]] }, l => { st.dayOff = l; queue(); }, warn('dayOff')));
     st.acks = {};
     [today, O.addDays(today, 1)].forEach(d => on(TP.fb.onCol('wakeAcks', { where: [['driverId', '==', me()], ['day', '==', d]] }, l => { st.acks[d] = l[0] || null; queue(); }, warn('wakeAcks'))));
+    on(TP.fb.onCol('watch', { where: [['driverId', '==', me()], ['state', '==', 'asked']] }, l => { st.watchAsk = l; checkWatch(); }, warn('watch')));
+    on(TP.fb.onDoc('watchAcks/' + me(), d => { st.watchAck = d || null; st.watchAckLoaded = true; checkWatch(); }, warn('watchAck')));
     on(TP.fb.onCol('incidents', { where: [['driverId', '==', me()], ['status', '==', 'open']] }, l => { st.myIncidents = l; queue(); }, warn('incidents')));
     on(TP.fb.onCol('expenses', { where: [['driverId', '==', me()], ['month', '==', M]] }, l => { st.myExpenses = l.sort((a, b) => (b.at || 0) - (a.at || 0)); queue(); }, warn('expenses')));
   }
@@ -186,14 +188,14 @@
       } else if (s.key === 'fe_dep') {
         fire = d > rad + margin;
       }
-      if (fire) recordLine(line, en.day, s, true);
+      if (fire && autoOn('lines')) recordLine(line, en.day, s, true);   // the chairman may switch this to the driver's own press (8 Nov)
     });
     // trips: reaching the customer and the destination are recorded by themselves too
     allMissions().filter(m => m.status === 'active').forEach(m => {
       const steps = O.missionSteps(m), next = steps[O.nextIndex(steps, m.events || {})];
       // "اتحركت بالعميل" forgotten: reaching the destination still records "وصلت الوجهة" by itself
       const tgt = next && next.key === 'depart' ? steps.find(x => x.key === 'arrive') : next;
-      if (tgt && (tgt.key === 'pickup' || tgt.key === 'arrive') && tgt.loc && isFinite(tgt.loc.lat) && O.dist(fix, tgt.loc) <= rad) recordMission(m, tgt, true);
+      if (autoOn('trips') && tgt && (tgt.key === 'pickup' || tgt.key === 'arrive') && tgt.loc && isFinite(tgt.loc.lat) && O.dist(fix, tgt.loc) <= rad) recordMission(m, tgt, true);
     });
   }
   function updateDistances() {
@@ -222,6 +224,8 @@
   }
   const stepsOf = (line, day, ev) => O.steps(line, st.companies[line.factoryId], skipSet(line, day), ev);
 
+  /** "التسجيل التلقائي" (تعديل التطبيق, 8 Nov): GPS records by itself unless the chairman chose "من خلال السواق" */
+  const autoOn = kind => { const a = (TP.appTexts && TP.appTexts.auto) || {}; return a[kind] !== false; };
   async function recordLine(line, day, step, auto) {
     const id = O.dayId(line.id, day), flight = id + '/' + step.key;
     const doc = getDay(id);
@@ -399,6 +403,7 @@
       const p = TP.fb.update('missions/' + m.id, patch);
       track(p, (auto ? 'اتسجل تلقائي: ' : 'اتسجل: ') + step.label);
       onMissionStep(m, step);
+      if (step.key === 'done' && !auto) say('vDone');                                  // "عاش يا كابتن" (agreed 8 Nov)
       // the messages: pressed by hand, or "وصلت الوجهة" recorded by GPS (agreed 18 Oct — the group hears it either way); later if driving
       if ((!auto && ['start', 'pickup'].includes(step.key)) || step.key === 'arrive') { if (moving()) offerOut({ kind: 'trip', missionId: m.id, stepKey: step.key }, true); else tellCustomers(m, step); }
       if (!auto && ['depart', 'done'].includes(step.key)) tellCustomers(m, step);      // "we are on our way" / "mission completed" (agreed)
@@ -556,6 +561,7 @@
     renderStatus();
     renderOut();
     checkNew();
+    checkWatch();
     TP.$$('.dv-nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === st.tab));
     // "عربيتي" (trip order, custody, fuel, salary) only for a driver who has it
     const car = !!(TP.dvCar && TP.dvCar.available()), carBtn = TP.$('.dv-nav [data-tab="car"]');
@@ -563,11 +569,22 @@
     // "حسابي" is pay per trip / shift — a tourism driver has a monthly salary (in "عربيتي")
     const acct = S.person.driverKind !== 'tourism', acctBtn = TP.$('.dv-nav [data-tab="account"]');
     if (acctBtn) acctBtn.hidden = !acct;
-    TP.$('.dv-nav').style.gridTemplateColumns = `repeat(${2 + (car ? 1 : 0) + (acct ? 1 : 0)}, 1fr)`;
+    // "التدريب" — tourism captains only (training.js)
+    const train = !!(TP.dvTrain && TP.dvTrain.available()), trBtn = TP.$('.dv-nav [data-tab="train"]');
+    if (trBtn) trBtn.hidden = !train;
+    const tb = TP.$('#tBadge'); if (tb) tb.hidden = !(train && TP.dvTrain.newPhrase());
+    // "كلّم كريم" — tourism captains only (karim.js)
+    const kc = !!(TP.dvKarim && TP.dvKarim.available()), kcBtn = TP.$('.dv-nav [data-tab="karim"]');
+    if (kcBtn) kcBtn.hidden = !kc;
+    if (kc) TP.dvKarim.start();
+    const kb = TP.$('#kBadge'); if (kb) kb.hidden = !(kc && TP.dvKarim.hasReply());
+    TP.$('.dv-nav').style.gridTemplateColumns = `repeat(${2 + (car ? 1 : 0) + (acct ? 1 : 0) + (train ? 1 : 0) + (kc ? 1 : 0)}, 1fr)`;
     if (st.tab === 'car' && !car) st.tab = 'today';
     if (st.tab === 'account' && !acct) st.tab = 'today';
-    ['today', 'missions', 'account', 'car'].forEach(t => { const el = TP.$('#tab-' + t); if (el) el.hidden = st.tab !== t; });
-    if (st.tab === 'today') renderToday(); else if (st.tab === 'missions') renderMissions(); else if (st.tab === 'car') renderCar(); else renderAccount();
+    if (st.tab === 'train' && !train) st.tab = 'today';
+    if (st.tab === 'karim' && !kc) st.tab = 'today';
+    ['today', 'missions', 'account', 'car', 'train', 'karim'].forEach(t => { const el = TP.$('#tab-' + t); if (el) el.hidden = st.tab !== t; });
+    if (st.tab === 'today') renderToday(); else if (st.tab === 'missions') renderMissions(); else if (st.tab === 'car') renderCar(); else if (st.tab === 'train') TP.dvTrain.render(TP.$('#tab-train')); else if (st.tab === 'karim') TP.dvKarim.render(TP.$('#tab-karim')); else renderAccount();
     const openM = allMissions().filter(m => (m.status === 'assigned' || m.status === 'active') && m.day <= TP.dayKey(TP.now())).length;
     const b = TP.$('#mBadge'); b.hidden = !openM; b.textContent = openM;
     TP.hydrateIcons(TP.$('#app'));
@@ -609,6 +626,7 @@
     html += S.googleBar({ dismiss: false });
     if (TP.loud) html += TP.loud.bar({ dismiss: false, text: 'خلّي منبه الصحيان والمشاوير يرن بصوت عالي زي المنبه — مرة واحدة' });
     html += wakeCard();
+    if (TP.dvKarim && TP.dvKarim.available()) html += `<section class="glass card"><b>🤖 كريم:</b> ${new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير'} يا كابتن ${esc((S.person.name || '').split(' ')[0])}، أنا معاك أي وقت، ومتابع رحلتك لحظة بلحظة علشان أساعدك.<div style="margin-top:8px"><button type="button" class="btn btn-primary" data-talkk>💬 اضغط هنا وكلّمني</button></div></section>`;
     // tourism / trips drivers: make the new-trip notification ring like a call (one-time phone setting)
     if (kind() !== 'line' && !TP.store.get('tp-soundset', false)) html += `<section class="glass card"><div class="wake-row">${TP.icon('bell', 26)}<div style="flex:1"><b>خلّي تنبيه المشوار يرن زي المكالمة</b><div class="small muted">مرة واحدة بس — علشان متفوتكش أي رحلة</div></div><button type="button" class="btn btn-primary btn-sm" id="soundHow">إزاي؟</button></div></section>`;
     html += `<div class="banner info" style="justify-content:space-between"><b>${esc(TP.fmtDay(TP.now()))}</b><span class="muted small">خلي التطبيق مفتوح وإنت شغال</span></div>`;
@@ -617,6 +635,7 @@
     }
     entries.forEach(en => { html += lineCard(en, today); });
     root.innerHTML = html;
+    root.querySelectorAll('[data-talkk]').forEach(b => b.onclick = () => { const k = TP.$('.dv-nav [data-tab="karim"]'); if (k) k.click(); });
     root.querySelectorAll('[data-press]').forEach(b => b.onclick = () => {
       const [lid, day, key] = b.dataset.press.split('|');
       const en = todayEntries().find(x => x.line.id === lid && x.day === day); if (!en) return;
@@ -705,7 +724,7 @@
     const rider = o.rider;
     const chip = skip ? '<span class="st st-off">قال مش راكب</span>' : rider && rider.s === 'noshow' ? '<span class="st st-danger">مجاش</span>' : rider && rider.s === 'picked' ? '<span class="st st-ok">ركب</span>'
       : seen ? '<span class="st st-ok">شاف الرسالة ✓</span>' : today && t.st === 'arrived' ? '<span class="st st-warn">لسه مشافش</span>' : '';
-    const msg = o.arrived ? `أنا وصلت 🚗 ومستنيك عند ${o.where || ''}.` : 'أنا في الطريق ليك 🚗.';
+    const msg = o.arrived ? TP.i18n.t('ar', 'lineArrived', { where: o.where || '' }) : TP.i18n.t('ar', 'lineOnWay');
     // trips and airports: always English, VIP (the GM's design) — lines stay as they are
     const wa = !c.phone ? '' : o.m && TP.vipDriverMsg ? TP.waLink(c.phone, TP.vipDriverMsg(o.m, S.person, o.arrived, c)) : TP.waLink(c.phone, `${msg}\nالسواق ${S.person.name}${S.person.code ? ' — كود ' + S.person.code : ''} من Three Pyramids Travel\nتابع العربية من اللينك اللي وصلك من الشركة.`);
     const noPush = c.h && t && !t.fcm;
@@ -971,6 +990,7 @@
     stopRing();
     const p = TP.fb.set('wakeAcks/' + w.day + '_' + me(), { driverId: me(), day: w.day, awakeAt: TP.now(), awakeSv: TP.fb.ts(), method }, true);
     track(p, method === 'pressed' ? 'صباح الفل ☀️ يوم موفق' : '');
+    if (method === 'pressed') say('vMorning');
     p.catch(() => {}).finally(() => st.inflight.delete('awake' + w.day));
     st.acks[w.day] = Object.assign({}, st.acks[w.day] || {}, { awakeAt: TP.now(), method });
     checkWake();
@@ -1050,6 +1070,58 @@
     return allMissions().filter(m => m.status === 'assigned' && !m.ack && !acked.has(m.id) && m.driverId === me() && m.day >= today)
       .sort((a, b) => (a.day + (a.time || '')).localeCompare(b.day + (b.time || '')));
   }
+  /* the spoken encouragement (agreed 8 Nov): the chairman's words and voice, the driver's first name */
+  const say = key => !!(TP.voice && S.person && TP.voice.say(key, { n: (S.person.name || '').trim().split(/\s+/)[0] || '' }));
+  // a phone with no Arabic voice reads the Arabic with a foreign voice (or stays silent) — tell the driver once
+  setTimeout(() => { try { if (TP.voice && TP.voice.available() && TP.voice.cfg().on && !TP.voice.hasArabic()) TP.toast('🔊 صوت التنبيهات مش متظبط على الموبايل ده — اطلب من الإدارة تظبطهولك (الصوت العربي)', 'warn'); } catch (e) { /* ignore */ } }, 6000);
+  const soonSaid = new Set();
+  /** "فاضل ربع ساعة" once per trip, 15 minutes before its time */
+  function checkSoon() {
+    const now = TP.now(), today = TP.dayKey(now);
+    allMissions().forEach(m => {
+      if (m.day !== today || !/^\d{2}:\d{2}$/.test(m.time || '') || soonSaid.has(m.id) || m.status === 'done' || m.status === 'cancelled' || (m.events && m.events.start)) return;
+      const left = O.cairoMs(m.day, m.time) - now;
+      if (left <= 15 * 60000 && left > 13 * 60000) { soonSaid.add(m.id); say('vSoon'); }
+    });
+  }
+  /* ---------- المراقبة الذكية (agreed 9 Nov) ----------
+     the fixed notice, the one-time "فهمت", and the "بلّغت الشركة إني هتحرك" screen when the cloud saw
+     the car move outside the work order (the managers get the report pressed or not) */
+  let watchTimer = null;
+  const watchOn = () => !!(TP.appTexts && TP.appTexts.watch && TP.appTexts.watch.on === true);
+  function checkWatch() {
+    const bar = TP.$('#watchBar'), ov = TP.$('#watchOv'); if (!bar || !ov || !S.ready || !S.person) return;
+    const on = watchOn(); bar.hidden = !on;
+    const ask = on ? (st.watchAsk || []).sort((a, b) => (b.at || 0) - (a.at || 0))[0] : null;
+    const intro = on && st.watchAckLoaded && !st.watchAck && !st.watchAckSent;
+    const key = ask ? 'ask:' + ask.id : intro ? 'intro' : '';
+    if (!key) { if (!ov.hidden) { ov.hidden = true; ov.innerHTML = ''; ov.dataset.key = ''; } clearInterval(watchTimer); watchTimer = null; return; }
+    if (ov.dataset.key === key && !ov.hidden) return;
+    ov.dataset.key = key; clearInterval(watchTimer); watchTimer = null;
+    if (ask) {
+      ov.innerHTML = `<div class="sun">🛰️</div><h1>نظام المراقبة الذكي</h1>
+        <p>العربية بتتحرك دلوقتي بره أمر الشغل.<br>بلّغ الشركة حالاً — الإدارة هتعرف في الحالتين.</p>
+        <button type="button" class="big" id="watchBtn">بلّغت الشركة إني هتحرك</button>`;
+      ov.hidden = false;
+      say('vWatch'); watchTimer = setInterval(() => say('vWatch'), 15000);
+      TP.$('#watchBtn', ov).onclick = () => {
+        clearInterval(watchTimer); watchTimer = null; ov.hidden = true; ov.innerHTML = ''; ov.dataset.key = '';
+        st.watchAsk = (st.watchAsk || []).filter(x => x.id !== ask.id);
+        track(TP.fb.update('watch/' + ask.id, { state: 'acked', ackAt: TP.now() }), 'اتبلّغت الإدارة ✓');
+      };
+    } else {
+      ov.innerHTML = `<div class="sun">🛰️</div><h1>المراقبة الذكية</h1>
+        <p>عربيتك دلوقتي تحت المراقبة الذكية 24 ساعة.<br>أي حركة بره أمر الشغل بتتسجل وبتوصل للإدارة على طول.<br><b>ممنوع قفل التطبيق.</b></p>
+        <button type="button" class="big" id="watchOk">فهمت</button>`;
+      ov.hidden = false; say('vWatchIntro');
+      TP.$('#watchOk', ov).onclick = () => {
+        st.watchAckSent = true; ov.hidden = true; ov.innerHTML = ''; ov.dataset.key = '';
+        track(TP.fb.set('watchAcks/' + me(), { at: TP.now(), sv: TP.fb.ts() }), 'تمام ✓');
+      };
+    }
+  }
+  window.addEventListener('tp-texts', () => checkWatch());
+  window.addEventListener('tp-train', () => queue());
   function stopNewRing() { clearInterval(newTimer); newTimer = null; try { navigator.vibrate && navigator.vibrate(0); } catch (e) { /* ignore */ } }
   function checkNew() {
     const ov = TP.$('#newOv'); if (!ov || !S.ready || !S.person) return;
@@ -1065,12 +1137,14 @@
       ov.hidden = false;
       TP.$('#ackBtn', ov).onclick = () => ackNew(list);
     }
-    if (!newTimer) { beep(); newTimer = setInterval(beep, 2000); }
+    // the ring + the spoken call by name every 12 seconds until he presses "استلمت" (agreed 8 Nov)
+    if (!newTimer) { let i = 0; const spoke = say('vNew'); if (!spoke) beep(); newTimer = setInterval(() => { i++; if (i % 6 === 0 && say('vNew')) return; if (!spoke || i % 6 > 2) beep(); }, 2000); }
   }
   function ackNew(list) {
     const ov = TP.$('#newOv');
     list.forEach(m => acked.add(m.id));
     stopNewRing(); ov.hidden = true; ov.innerHTML = ''; ov.dataset.key = '';
+    say('vAccepted');
     track(Promise.all(list.map(m => TP.fb.update('missions/' + m.id, { ack: { at: TP.now(), sv: TP.fb.ts() }, updatedAt: TP.fb.ts() }))), list.length > 1 ? 'استلمت المشاوير ✓' : 'استلمت المشوار ✓');
     st.tab = 'missions'; render();
   }
@@ -1188,11 +1262,12 @@
     const d = (e.detail && e.detail.data) || {};
     if (d.type === 'wake') checkWake(true);
     else if (d.type === 'mission') checkNew();
+    else if (d.type === 'watch') checkWatch();
     else if (e.detail && e.detail.notification && e.detail.notification.title) TP.toast(e.detail.notification.title);
   });
   document.addEventListener('tp:push-state', () => render());
   document.addEventListener('tp:install', () => render());
-  setInterval(() => { if (S.ready) { checkWake(); checkNew(); } }, 10000);
+  setInterval(() => { if (S.ready) { checkWake(); checkNew(); checkSoon(); } }, 10000);
 
   /* ---------- SOS & reports ---------- */
   function openSos() {

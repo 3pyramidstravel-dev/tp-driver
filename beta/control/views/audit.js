@@ -7,14 +7,16 @@
   const D = TP.D, U = TP.ui;
 
   const ACTIONS = {
-    'activation.code': 'كود تفعيل', 'device.approve': 'موافقة على جهاز', 'device.pinRecover': 'استرجاع حساب بالموبايل', 'device.reject': 'رفض جهاز', 'device.remove': 'إزالة جهاز', 'device.recover': 'استرجاع بالمفتاح', 'device.relogin': 'سبب خروج جهاز', 'device.google': 'دخول بجوجل', 'wagroup.create': 'إضافة جروب واتساب', 'wagroup.update': 'تعديل جروب واتساب', 'wagroup.delete': 'حذف جروب واتساب', 'google.link': 'ربط بجوجل', 'recovery.set': 'مفتاح الاسترجاع', 'period.close': 'قفل فترة حساب', 'period.open': 'فتح قفل فترة', 'period.dates': 'تواريخ فترة حساب', 'period.driver': 'فترة سواق خاصة', 'sheet.approve': 'اعتماد كشف مصنع', 'sheet.withdraw': 'سحب اعتماد كشف',
+    'activation.code': 'كود تفعيل', 'device.approve': 'موافقة على جهاز', 'device.reject': 'رفض جهاز', 'device.remove': 'إزالة جهاز', 'device.recover': 'استرجاع بالمفتاح', 'device.relogin': 'سبب خروج جهاز', 'device.google': 'دخول بجوجل', 'wagroup.create': 'إضافة جروب واتساب', 'wagroup.update': 'تعديل جروب واتساب', 'wagroup.delete': 'حذف جروب واتساب', 'period.close': 'قفل فترة حساب', 'period.open': 'فتح قفل فترة', 'period.dates': 'تواريخ فترة حساب', 'period.driver': 'فترة سواق خاصة', 'sheet.approve': 'اعتماد كشف مصنع', 'sheet.withdraw': 'سحب اعتماد كشف', 'google.link': 'ربط بجوجل', 'recovery.set': 'مفتاح الاسترجاع',
     'person.create': 'إضافة حساب', 'person.update': 'تعديل حساب', 'person.delete': 'حذف حساب', 'pin.reset': 'إعادة رقم سري', 'pin.change': 'تغيير رقم سري',
     'driver.create': 'إضافة سواق', 'driver.update': 'تعديل سواق', 'driver.delete': 'حذف سواق',
     'factory.create': 'إضافة مصنع', 'factory.update': 'تعديل مصنع', 'factory.delete': 'حذف مصنع',
     'line.create': 'إضافة خط', 'line.update': 'تعديل خط', 'line.delete': 'حذف خط',
     'vehicle.create': 'إضافة عربية', 'vehicle.update': 'تعديل عربية', 'vehicle.delete': 'حذف عربية',
     'price.factoryRates': 'سعر مصنع', 'price.driverRates': 'أجر سواق', 'price.airportRates': 'سعر مطار',
-    'settings.update': 'تعديل الإعدادات'
+    'settings.update': 'تعديل الإعدادات',
+    'texts.update': 'تعديل رسالة',
+    'watch.decide': 'قرار محضر'
   };
 
   TP.views.audit = {

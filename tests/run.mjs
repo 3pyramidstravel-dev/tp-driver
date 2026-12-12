@@ -11,7 +11,7 @@ const ok = (cond, name) => { if (cond) passes++; else { fails++; console.log('  
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const walk = (dir, ext) => fs.existsSync(path.join(ROOT, dir)) ? fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })
   .flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name), ext) : e.name.endsWith(ext) ? [path.join(dir, e.name)] : []) : [];
-const APPS = ['shared', 'driver', 'control', 'c', 'portal', 'r'];
+const APPS = ['shared', 'driver', 'control', 'c', 'portal', 'r', 'beta'];
 
 // 1. every app script parses (a typo anywhere would blank a screen)
 console.log('1) syntax');
@@ -64,5 +64,16 @@ ok(msg.includes('التشغيل غداً كالتالي') && msg.includes('ال�
 ok(W.addDays('2026-12-31', 1) === '2027-01-01', 'addDays across the year');
 ok(W.dayKey(W.cairoMs('2026-12-11', '23:30')) === '2026-12-11' && W.hm(W.cairoMs('2026-12-11', '07:05')) === '07:05', 'Cairo time');
 
+// training schedule (Sunday + Wednesday, paused while off) — whichever copy has it
+for (const f of ['shared/training-content.js', 'beta/shared/training-content.js']) {
+  const box = { Intl, Date, Math, JSON, Set, String }; box.window = box; vm.createContext(box);
+  vm.runInContext(read(f), box, { filename: f });
+  const T = box.TP && box.TP.trainingContent; if (!T || !T.phraseCount) continue;
+  const at = s => Date.parse(s + 'T10:00:00Z'), st0 = at('2026-12-01');
+  ok(T.phraseCount(st0, null, at('2026-12-12')) === 4, f + ': phrases on Sun/Wed');
+  ok(T.phraseCount(st0, { on: false, offSince: at('2026-12-05') }, at('2026-12-12')) === 2, f + ': paused while off');
+  ok(T.phraseCount(st0, { on: true, pauses: [{ a: at('2026-12-05'), b: at('2026-12-08') }] }, at('2026-12-12')) === 3, f + ': carries on after a pause');
+  ok(new Set(T.PHRASES.map(p => p[0].toLowerCase())).size === T.PHRASES.length && new Set(T.FINAL.map(q => q.q)).size === T.FINAL.length, f + ': no repeated phrases/questions');
+}
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

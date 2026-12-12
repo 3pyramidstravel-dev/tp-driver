@@ -22,6 +22,9 @@
     { id: 'factories', label: 'المصانع', icon: 'factory', any: ['factories.manage'], eyebrow: 'CLIENTS' },
     { id: 'lines', label: 'الخطوط', icon: 'route', any: ['lines.manage'], eyebrow: 'FIXED LINES' },
     { id: 'drivers', label: 'السواقين', icon: 'steering', any: ['drivers.manage'], eyebrow: 'DRIVERS' },
+    { id: 'training', label: 'تدريب الكباتن', icon: 'check', any: ['drivers.manage', 'tracking.view'], orChair: true, eyebrow: 'CAPTAIN TRAINING · KARIM' },
+    { id: 'karimchat', label: 'كلّم كريم', icon: 'user', eyebrow: 'KARIM · AI MANAGER' },
+    { id: 'karim', label: 'تقرير كريم', icon: 'user', chairman: true, eyebrow: 'KARIM · AI MANAGER · CHAIRMAN ONLY' },
     { id: 'vehicles', label: 'العربيات', icon: 'car', any: ['vehicles.manage'], eyebrow: 'FLEET' },
     { id: 'fleet', label: 'أمر الشغل والعهدة', icon: 'steering', any: ['fleet.manage', 'salary.manage'], eyebrow: 'TRIP ORDERS · CUSTODY · FUEL', badge: () => S.can('fleet.manage') ? TP.D.fleet.filter(c => c.req).length : 0 },
     { id: 'prices', label: 'الأسعار', icon: 'money', any: ['prices.view', 'airport.prices'], eyebrow: 'PRICING', finance: true },
@@ -31,14 +34,17 @@
     { sep: true },
     { id: 'settings', label: 'الإعدادات', icon: 'settings', any: ['settings.edit'], eyebrow: 'SETTINGS' },
     { id: 'audit', label: 'سجل العمليات', icon: 'history', any: ['audit.view'], eyebrow: 'AUDIT TRAIL' },
+    { id: 'watch', label: 'المحاضر', icon: 'shield', any: ['tracking.view'], orChair: true, eyebrow: 'SMART MONITORING' },
+    { id: 'texts', label: 'تعديل التطبيق', icon: 'edit', chairman: true, eyebrow: 'APP WORDING · CHAIRMAN ONLY' },
     { id: 'account', label: 'حسابي', icon: 'user', eyebrow: 'MY ACCOUNT' }
   ];
   // prices & statements show only while the accounts are on (settings) — the data stays protected either way
-  const allowed = n => (!n.any || n.any.some(p => S.can(p))) && (!n.finance || TP.financeOn(TP.D.settings));
+  const allowed = n => (!n.any || n.any.some(p => S.can(p)) || (n.orChair && (S.person || {}).role === 'chairman')) && (!n.finance || TP.financeOn(TP.D.settings))
+    && (!n.chairman || ((S.person || {}).role === 'chairman'));   // تعديل التطبيق: the chairman only
 
   TP.views = TP.views || {};
   let current = null;
-  const PIN_PAGES = ['staff', 'devices', 'prices', 'advances', 'settings'];
+  const PIN_PAGES = ['staff', 'devices', 'prices', 'advances', 'settings', 'texts'];
 
   function renderNav() {
     $('#nav').innerHTML = NAV.map(n => {
