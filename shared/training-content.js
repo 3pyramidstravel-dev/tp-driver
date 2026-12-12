@@ -53,5 +53,42 @@
     ['Sorry for the delay', 'سوري فور ذا ديلاي', 'آسف على التأخير'],
     ['Your flight is early, I am coming now', 'يور فلايت إز إيرلي، آي آم كامينج ناو', 'طيارتك جت بدري، أنا جاي حالاً']
   ];
-  TP.trainingContent = { LESSONS, CHECKS, FINAL, PHRASES };
+  // No repeats: a phrase or question added twice by mistake is dropped (agreed 12 Dec)
+  const norm = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const uniq = (arr, key) => { const seen = new Set(); return arr.filter(x => { const k = norm(key(x)); if (!k || seen.has(k)) return false; seen.add(k); return true; }); };
+  const P = uniq(PHRASES, p => p[0]);
+  const qSeen = new Set(Object.values(CHECKS).map(q => norm(q.q)));
+  const F = uniq(FINAL, q => q.q).filter(q => !qSeen.has(norm(q.q)));
+
+  /* ---------- the phrase schedule (agreed 12 Dec) ----------
+     A new phrase on Sunday and Wednesday only (Cairo days). While training is switched off from the
+     Control Tower (public/training), the days don't count: everyone carries on from where he stopped.
+     cfg = { on, offSince, pauses: [{ a, b }] } — missing doc = on. */
+  const DAY = 86400000;
+  const cairoDay = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+  const nextDay = d => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+  const wd = d => new Date(d + 'T12:00:00Z').getUTCDay();
+  const isOn = cfg => !cfg || cfg.on !== false;
+  function paused(cfg, d) {
+    if (!cfg) return false;
+    const a = cairoDay;
+    if (cfg.on === false && cfg.offSince && d >= a(cfg.offSince)) return true;
+    return (cfg.pauses || []).some(p => p && p.a && p.b && d >= a(p.a) && d <= a(p.b));
+  }
+  function phraseCount(start, cfg, now) {
+    if (!start) return 1;
+    const today = cairoDay(now);
+    // captains who started before the switch keep the phrases they already had (old rule: one every 2 days)
+    const SWITCH = Date.UTC(2026, 11, 12, 22);
+    let n = 1, from = start;
+    if (start < SWITCH && now >= SWITCH) { n = Math.floor((SWITCH - start) / (2 * DAY)) + 1; from = SWITCH; }
+    else if (start < SWITCH) return Math.min(P.length, Math.floor((now - start) / (2 * DAY)) + 1);
+    let d = cairoDay(from === SWITCH ? SWITCH - DAY : from), guard = 0;
+    while (d < today && guard++ < 2000) { d = nextDay(d); if ((wd(d) === 0 || wd(d) === 3) && !paused(cfg, d)) n++; }
+    return Math.min(P.length, n);
+  }
+  // the next phrase day's name (الأحد / الأربعاء)
+  const nextPhraseDay = now => { const w = wd(cairoDay(now)); return (w === 6 || w === 2) ? 'بكرة' : (w <= 2 ? 'يوم الأربعاء' : 'يوم الأحد'); };
+
+  TP.trainingContent = { LESSONS, CHECKS, FINAL: F, PHRASES: P, phraseCount, nextPhraseDay, isOn, DAY };
 })(window.TP = window.TP || {});

@@ -1121,6 +1121,7 @@
     }
   }
   window.addEventListener('tp-texts', () => checkWatch());
+  window.addEventListener('tp-train', () => queue());
   function stopNewRing() { clearInterval(newTimer); newTimer = null; try { navigator.vibrate && navigator.vibrate(0); } catch (e) { /* ignore */ } }
   function checkNew() {
     const ov = TP.$('#newOv'); if (!ov || !S.ready || !S.person) return;

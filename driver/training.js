@@ -2,8 +2,9 @@
    التدريب — tourism captains only (agreed 19 Nov).
    Karim (the AI general manager) introduces himself, short lesson screens with
    a check question after each part, a 10-question final test (8+ = معتمد),
-   and "جملة اليومين": one English phrase every two days, read aloud by the
-   phone's own English voice (free; silent if the phone has none).
+   and "جملة الأسبوع": a new English phrase on Sunday and Wednesday (agreed 12 Dec), read aloud by
+   the phone's own English voice; the captain says it to Karim (speech check) to count it.
+   The Control Tower can switch training off (public/training): the tab hides, the schedule pauses.
    Progress is one doc per captain: training/{personId}.
    ========================================================================== */
 (function (TP) {
@@ -12,9 +13,17 @@
   const S = TP.session;
   const PASS = 8;
 
-  const { LESSONS, CHECKS, FINAL, PHRASES } = TP.trainingContent;
+  const C = TP.trainingContent;
+  const { LESSONS, CHECKS, FINAL, PHRASES } = C;
   const DAY = 86400000;
-  const KARIM = () => `أهلاً يا كابتن ${(S.person.name || '').split(' ')[0]}. أنا كريم، المدير العام للذكاء الاصطناعي في ثري بيراميدز ترافيل. أنا برنامج ذكاء اصطناعي، وشغلتي إني أساعدك تبقى أحسن كابتن في الشركة. وأنا متابع كل رحلة ليك لحظة بلحظة من التطبيق، المواعيد والطريق والسرعة وتقييم الضيف، علشان أساعدك وأحميك. هنتعلم مع بعض شغل المطار، والحفاظ على عربيتك، وكل يومين جملة إنجليزي جديدة. خد وقتك، ويلا نبدأ.`;
+  // on/off from the Control Tower (missing doc = on)
+  let cfg = null, cfgSub = null;
+  function cfgWatch() {
+    if (cfgSub || !TP.fb || !TP.fb.onDoc) return;
+    try { cfgSub = TP.fb.onDoc('public/training', d => { cfg = d || null; window.dispatchEvent(new Event('tp-train')); if (root) draw(); }, () => {}); } catch (e) { /* stays on */ }
+  }
+  const trainOn = () => C.isOn(cfg);
+  const KARIM = () => `أهلاً يا كابتن ${(S.person.name || '').split(' ')[0]}. أنا كريم، المدير العام للذكاء الاصطناعي في ثري بيراميدز ترافيل. أنا برنامج ذكاء اصطناعي، وشغلتي إني أساعدك تبقى أحسن كابتن في الشركة. وأنا متابع كل رحلة ليك لحظة بلحظة من التطبيق، المواعيد والطريق والسرعة وتقييم الضيف، علشان أساعدك وأحميك. هنتعلم مع بعض شغل المطار، والحفاظ على عربيتك، وكل أحد وأربعاء جملة إنجليزي جديدة. خد وقتك، ويلا نبدأ.`;
 
   let doc = null, unsub = null, ui = { view: 'home', i: 0, ans: null, final: [], pick: null }, root = null;
 
@@ -30,10 +39,7 @@
     unsub = TP.fb.onDoc(path(), d => { doc = d || {}; if (root) draw(); }, () => { doc = doc || {}; if (root) draw(); });
   }
   const parts = () => Array.from(new Set(LESSONS.map(l => l.part)));
-  const phraseCount = () => {
-    if (!doc || !doc.start) return 1;
-    return Math.min(PHRASES.length, Math.floor((TP.now() - doc.start) / (2 * DAY)) + 1);
-  };
+  const phraseCount = () => C.phraseCount(doc && doc.start, cfg, TP.now());
   const learned = () => (doc && doc.learned) || [];
 
   function speak(text) {
@@ -62,7 +68,7 @@
   </style>`;
 
   // behind = 2+ phrases not marked, or lessons not done 3 days after starting
-  const behind = () => !!(doc && doc.intro && ((phraseCount() - learned().length) >= 2 || (!doc.lessonsDone && TP.now() - (doc.start || TP.now()) > 3 * DAY)));
+  const behind = () => !!(trainOn() && doc && doc.intro && ((phraseCount() - learned().length) >= 2 || (!doc.lessonsDone && TP.now() - (doc.start || TP.now()) > 3 * DAY)));
   // Karim's daily word to the captains — one per day, in turn (agreed 19 Nov)
   const CHEER = [
     // دي شركتك
@@ -125,11 +131,12 @@
         <div class="tr-row"><button type="button" class="btn btn-ghost" data-cheer>🔊 اسمع</button><button type="button" class="btn btn-primary" data-talk>💬 أنا معاك أي وقت… اضغط هنا وكلّمني</button></div></section>`;
     return warn + word + `<section class="glass card">
         <div class="small muted">🗣️ كريم: ${got ? 'برافو عليك، استنى الجملة الجاية' : 'صباح الخير يا كابتن، جملة النهارده هتنفعك مع الضيوف 👇'}</div>
-        <div class="small muted">جملة اليومين — رقم ${n} من ${PHRASES.length}</div>
+        <div class="small muted">جملة الأسبوع — رقم ${n} من ${PHRASES.length}</div>
         <div class="tr-ph">${esc(ph[0])}</div><div class="tr-pr">${esc(ph[1])}</div><div class="tr-mn">${esc(ph[2])}</div>
         <div class="tr-row"><button type="button" class="btn btn-ghost" data-say="${n - 1}">🔊 اسمع</button>
-          ${got ? '<button type="button" class="btn btn-ghost" disabled>حفظتها ✓</button>' : `<button type="button" class="btn btn-primary" data-got="${n - 1}">حفظتها ✓</button>`}</div>
-        <div class="small muted" style="margin-top:8px">حفظت ${learned().length} جملة · الجملة الجاية بعد ${2 - Math.floor(((TP.now() - (doc.start || TP.now())) % (2 * DAY)) / DAY)} يوم</div>
+          ${got ? '<button type="button" class="btn btn-ghost" disabled>قلتها صح ✓</button>' : `<button type="button" class="btn btn-primary" data-sayk="${n - 1}">🎙️ Say it to Karim</button>`}</div>
+        ${sayBox(n - 1)}
+        <div class="small muted" style="margin-top:8px">قلت ${learned().length} جملة صح لكريم · ${n >= PHRASES.length ? 'خلصت كل الجمل 👏' : 'الجملة الجاية ' + C.nextPhraseDay(TP.now())}</div>
         ${learned().length >= 3 ? '<div class="tr-row"><button type="button" class="btn btn-ghost" data-go="review">📝 راجع الجمل اللي حفظتها</button></div>' : ''}
         ${n > 1 ? '<div class="tr-row"><button type="button" class="btn btn-ghost" data-go="list">📚 كل الجمل</button></div>' : ''}
       </section>
@@ -148,7 +155,7 @@
       <p class="small muted">أنا مش شخص حقيقي — أنا برنامج ذكاء اصطناعي، وشغلتي إني أساعدك تبقى أحسن كابتن في الشركة.</p>
       <div style="text-align:right;margin:12px 0">
         <p>📚 تدريب قصير على شغل المطار والحفاظ على عربيتك</p>
-        <p>🗣️ كل يومين جملة إنجليزي جديدة تحتاجها مع الضيوف — تسمعها وتحفظها براحتك</p>
+        <p>🗣️ كل أحد وأربعاء جملة إنجليزي جديدة تحتاجها مع الضيوف — تسمعها وتقولها لكريم</p>
         <p>✅ أسئلة بسيطة نتأكد بيها إننا فاهمين</p></div>
       <p class="small muted">خد وقتك، ومفيش حاجة صعبة. ولو في حاجة مش واضحة كلّم مديرك على طول.</p>
       <button type="button" class="btn btn-ghost" data-karim style="width:100%;margin-top:10px">🔊 اسمع كريم</button>
@@ -201,11 +208,72 @@
         <button type="button" class="btn btn-ghost btn-sm" data-say="${k}" style="margin-top:4px">🔊 اسمع</button></div>`).join('')}
       <button type="button" class="btn btn-primary" data-go="home" style="width:100%;margin-top:10px">رجوع</button></section>`;
   }
+  // a shuffled bag: a phrase doesn't come back until all the others had their turn (agreed 12 Dec)
+  function nextFromBag() {
+    const pool = learned(), key = 'trBag_' + pid();
+    let bag = []; try { bag = JSON.parse(localStorage.getItem(key) || '[]'); } catch (e) { bag = ui.bag || []; }
+    bag = bag.filter(k => pool.includes(k));
+    if (!bag.length) { bag = pool.slice().sort(() => Math.random() - .5); if (bag.length > 1 && bag[0] === ui.lastRev) bag.push(bag.shift()); }
+    const idx = bag.shift(); ui.bag = bag; ui.lastRev = idx;
+    try { localStorage.setItem(key, JSON.stringify(bag)); } catch (e) { /* in memory */ }
+    return idx;
+  }
   function newReview() {
-    const pool = learned(); const idx = pool[Math.floor(Math.random() * pool.length)];
+    const idx = nextFromBag();
     const others = PHRASES.map((p, k) => k).filter(k => k !== idx).sort(() => Math.random() - .5).slice(0, 2);
     const opts = [idx].concat(others).sort(() => Math.random() - .5);
     ui.pick = { idx, o: opts.map(k => PHRASES[k][2]), a: opts.indexOf(idx) }; ui.ans = null;
+  }
+
+  /* ---------- "🎙️ Say it to Karim" (agreed 12 Dec) ----------
+     The phone listens (its own speech service — needs internet and the mic). Right = counted;
+     wrong = Karim shows what he heard, says the phrase again, and it stays open. No net / no mic = nothing counted. */
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const words = t => String(t || '').toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  function matches(heard, target) {
+    const h = words(heard), t = words(target); if (!h.length || !t.length) return false;
+    let hit = 0; const left = h.slice();
+    t.forEach(w => { const i = left.indexOf(w); if (i >= 0) { hit++; left.splice(i, 1); } });
+    return hit / t.length >= 0.8;
+  }
+  let rec = null;
+  function sayBox(k) {
+    const S2 = ui.say; if (!S2 || S2.k !== k) return '';
+    if (S2.state === 'listen') return `<div class="glass card" style="margin-top:10px;text-align:center">🎙️ <b>قول الجملة دلوقتي بالإنجليزي…</b>
+      <div class="tr-row"><button type="button" class="btn btn-primary" data-saydone>Done</button></div></div>`;
+    if (S2.state === 'wrong') return `<div class="glass card" style="margin-top:10px;border:1px solid #c83c3c">
+      <div class="small">كريم سمع: <span style="direction:ltr;display:inline-block">${esc(S2.heard || '—')}</span></div>
+      <div class="small" style="margin-top:4px">الصح: <b style="direction:ltr;display:inline-block">${esc(PHRASES[k][0])}</b> — اسمعها وجرّب تاني 💪</div></div>`;
+    if (S2.state === 'fail') return `<div class="small" style="margin-top:8px;color:#c83c3c">${esc(S2.msg)}</div>`;
+    return '';
+  }
+  function startSay(k) {
+    if (!SR) { ui.say = { k, state: 'fail', msg: 'الموبايل ده مش بيسمع صوت — جرّب من Chrome، ومفيش حاجة اتحسبت.' }; draw(); return; }
+    if (!navigator.onLine) { ui.say = { k, state: 'fail', msg: 'مفيش نت — اتأكد من النت وجرّب تاني. مفيش حاجة اتحسبت.' }; draw(); return; }
+    try { if (rec) rec.abort(); } catch (e) { /* old one */ }
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* none */ }
+    let heard = '', ended = false;
+    rec = new SR(); rec.lang = 'en-US'; rec.interimResults = true; rec.maxAlternatives = 3; rec.continuous = true;
+    rec.onresult = e => { const all = []; for (let i = 0; i < e.results.length; i++) all.push(e.results[i][0].transcript); heard = all.join(' '); };
+    rec.onerror = e => {
+      ended = true; const c = e && e.error;
+      ui.say = { k, state: 'fail', msg: c === 'not-allowed' || c === 'service-not-allowed' || c === 'audio-capture' ? 'المايك مقفول — اسمح للتطبيق يستخدم المايك وجرّب تاني. مفيش حاجة اتحسبت.' : c === 'network' ? 'مفيش نت — جرّب تاني. مفيش حاجة اتحسبت.' : c === 'no-speech' ? 'مسمعتش حاجة — اضغط تاني وقول الجملة بصوت واضح.' : 'حصلت مشكلة — جرّب تاني. مفيش حاجة اتحسبت.' };
+      draw();
+    };
+    rec.onend = () => {
+      if (ended) return; ended = true;
+      if (matches(heard, PHRASES[k][0])) {
+        if (!learned().includes(k)) save({ learned: learned().concat(k) });
+        ui.say = null; TP.toast('Excellent, Captain ✅');
+        speak('Excellent, Captain');
+      } else {
+        ui.say = { k, state: heard ? 'wrong' : 'fail', heard, msg: 'مسمعتش حاجة — اضغط تاني وقول الجملة بصوت واضح.' };
+        if (heard) setTimeout(() => speak(PHRASES[k][0]), 300);
+      }
+      draw();
+    };
+    ui.say = { k, state: 'listen' }; draw();
+    try { rec.start(); } catch (e) { ui.say = { k, state: 'fail', msg: 'المايك مش شغال — جرّب تاني. مفيش حاجة اتحسبت.' }; draw(); }
   }
 
   function draw() {
@@ -223,7 +291,8 @@
     on('[data-warnsay]', () => { if (TP.voice) TP.voice.speak(WARN, { force: true }); });
     on('[data-karim]', () => { if (TP.voice) TP.voice.speak(KARIM(), { force: true }); });
     on('[data-say]', b => speak(PHRASES[+b.dataset.say][0]));
-    on('[data-got]', b => { const k = +b.dataset.got; if (!learned().includes(k)) save({ learned: learned().concat(k) }); TP.toast('برافو ✓'); draw(); });
+    on('[data-sayk]', b => startSay(+b.dataset.sayk));
+    on('[data-saydone]', () => { try { rec && rec.stop(); } catch (e) { /* ended */ } });
     on('[data-go]', b => {
       const g = b.dataset.go; ui.ans = null; ui.i = 0;
       if (g === 'final') ui.final = [];
@@ -260,9 +329,9 @@
   }
 
   TP.dvTrain = {
-    available: () => !!(S.person && S.person.driverKind === 'tourism'),
+    available: () => { cfgWatch(); return !!(S.person && S.person.driverKind === 'tourism') && trainOn(); },
     render(el) { root = el; sub(); draw(); },
     behind,
-    newPhrase: () => !!(doc && doc.intro && !learned().includes(phraseCount() - 1))
+    newPhrase: () => !!(trainOn() && doc && doc.intro && !learned().includes(phraseCount() - 1))
   };
 })(window.TP = window.TP || {});

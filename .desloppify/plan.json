@@ -1,0 +1,688 @@
+{
+  "version": 8,
+  "created": "2026-12-11T17:51:55+00:00",
+  "updated": "2026-12-11T17:51:55+00:00",
+  "queue_order": [
+    "subjective::abstraction_fitness",
+    "subjective::ai_generated_debt",
+    "subjective::api_surface_coherence",
+    "subjective::authorization_consistency",
+    "subjective::contract_coherence",
+    "subjective::convention_outlier",
+    "subjective::cross_module_architecture",
+    "subjective::dependency_health",
+    "subjective::design_coherence",
+    "subjective::error_consistency",
+    "subjective::high_level_elegance",
+    "subjective::incomplete_migration",
+    "subjective::initialization_coupling",
+    "subjective::logic_clarity",
+    "subjective::low_level_elegance",
+    "subjective::mid_level_elegance",
+    "subjective::naming_quality",
+    "subjective::package_organization",
+    "subjective::test_strategy",
+    "subjective::type_safety"
+  ],
+  "deferred": [],
+  "skipped": {},
+  "active_cluster": null,
+  "overrides": {
+    "security::shared/session.js::security::log_sensitive::shared/session.js::509": {
+      "issue_id": "security::shared/session.js::security::log_sensitive::shared/session.js::509",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/security-log_sensitive",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "security::shared/session.js::security::log_sensitive::shared/session.js::512": {
+      "issue_id": "security::shared/session.js::security::log_sensitive::shared/session.js::512",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/security-log_sensitive",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::driver/app.js": {
+      "issue_id": "test_coverage::driver/app.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/missions.js": {
+      "issue_id": "test_coverage::control/views/missions.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/session.js": {
+      "issue_id": "test_coverage::shared/session.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::c/app.js": {
+      "issue_id": "test_coverage::c/app.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/reports.js": {
+      "issue_id": "test_coverage::control/views/reports.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/fleet.js": {
+      "issue_id": "test_coverage::control/views/fleet.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/karim.js": {
+      "issue_id": "test_coverage::shared/karim.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/lines.js": {
+      "issue_id": "test_coverage::control/views/lines.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/guest.js": {
+      "issue_id": "test_coverage::shared/guest.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/today.js": {
+      "issue_id": "test_coverage::control/views/today.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::driver/fleet.js": {
+      "issue_id": "test_coverage::driver/fleet.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::driver/training.js": {
+      "issue_id": "test_coverage::driver/training.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/texts.js": {
+      "issue_id": "test_coverage::control/views/texts.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::portal/app.js": {
+      "issue_id": "test_coverage::portal/app.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/drivers.js": {
+      "issue_id": "test_coverage::control/views/drivers.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/xlsx.js": {
+      "issue_id": "test_coverage::shared/xlsx.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/devices.js": {
+      "issue_id": "test_coverage::control/views/devices.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/settings.js": {
+      "issue_id": "test_coverage::control/views/settings.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/app.js": {
+      "issue_id": "test_coverage::control/app.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/staff.js": {
+      "issue_id": "test_coverage::control/views/staff.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/data.js": {
+      "issue_id": "test_coverage::control/data.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/prices.js": {
+      "issue_id": "test_coverage::control/views/prices.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/migrate.js": {
+      "issue_id": "test_coverage::control/views/migrate.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/wake.js": {
+      "issue_id": "test_coverage::control/views/wake.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/requests.js": {
+      "issue_id": "test_coverage::control/views/requests.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/karim.js": {
+      "issue_id": "test_coverage::control/views/karim.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/gvoice.js": {
+      "issue_id": "test_coverage::shared/gvoice.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/overview.js": {
+      "issue_id": "test_coverage::control/views/overview.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/account.js": {
+      "issue_id": "test_coverage::control/views/account.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/voice.js": {
+      "issue_id": "test_coverage::shared/voice.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/watch.js": {
+      "issue_id": "test_coverage::control/views/watch.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_critical",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/ops.js": {
+      "issue_id": "test_coverage::shared/ops.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/core.js": {
+      "issue_id": "test_coverage::shared/core.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/i18n.js": {
+      "issue_id": "test_coverage::shared/i18n.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/wakecore.js": {
+      "issue_id": "test_coverage::shared/wakecore.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/fb.js": {
+      "issue_id": "test_coverage::shared/fb.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/report.js": {
+      "issue_id": "test_coverage::shared/report.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/fleetcore.js": {
+      "issue_id": "test_coverage::shared/fleetcore.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::r/app.js": {
+      "issue_id": "test_coverage::r/app.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/flightcore.js": {
+      "issue_id": "test_coverage::shared/flightcore.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/advances.js": {
+      "issue_id": "test_coverage::control/views/advances.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/_ui.js": {
+      "issue_id": "test_coverage::control/views/_ui.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/perms.js": {
+      "issue_id": "test_coverage::shared/perms.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/training.js": {
+      "issue_id": "test_coverage::control/views/training.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/vehicles.js": {
+      "issue_id": "test_coverage::control/views/vehicles.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/factories.js": {
+      "issue_id": "test_coverage::control/views/factories.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/loud.js": {
+      "issue_id": "test_coverage::shared/loud.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::control/views/groups.js": {
+      "issue_id": "test_coverage::control/views/groups.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/training-content.js": {
+      "issue_id": "test_coverage::shared/training-content.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "test_coverage::shared/install.js": {
+      "issue_id": "test_coverage::shared/install.js",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/test_coverage-untested_module",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "stale_exclude::backend::backend": {
+      "issue_id": "stale_exclude::backend::backend",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/stale_exclude",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "stale_exclude::.github::.github": {
+      "issue_id": "stale_exclude::.github::.github",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/stale_exclude",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::abstraction_fitness": {
+      "issue_id": "subjective::abstraction_fitness",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::ai_generated_debt": {
+      "issue_id": "subjective::ai_generated_debt",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::api_surface_coherence": {
+      "issue_id": "subjective::api_surface_coherence",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::authorization_consistency": {
+      "issue_id": "subjective::authorization_consistency",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::contract_coherence": {
+      "issue_id": "subjective::contract_coherence",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::convention_outlier": {
+      "issue_id": "subjective::convention_outlier",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::cross_module_architecture": {
+      "issue_id": "subjective::cross_module_architecture",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::dependency_health": {
+      "issue_id": "subjective::dependency_health",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::design_coherence": {
+      "issue_id": "subjective::design_coherence",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::error_consistency": {
+      "issue_id": "subjective::error_consistency",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::high_level_elegance": {
+      "issue_id": "subjective::high_level_elegance",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::incomplete_migration": {
+      "issue_id": "subjective::incomplete_migration",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::initialization_coupling": {
+      "issue_id": "subjective::initialization_coupling",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::logic_clarity": {
+      "issue_id": "subjective::logic_clarity",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::low_level_elegance": {
+      "issue_id": "subjective::low_level_elegance",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::mid_level_elegance": {
+      "issue_id": "subjective::mid_level_elegance",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::naming_quality": {
+      "issue_id": "subjective::naming_quality",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::package_organization": {
+      "issue_id": "subjective::package_organization",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::test_strategy": {
+      "issue_id": "subjective::test_strategy",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    },
+    "subjective::type_safety": {
+      "issue_id": "subjective::type_safety",
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "cluster": "auto/initial-review",
+      "updated_at": "2026-12-11T17:51:55+00:00"
+    }
+  },
+  "clusters": {
+    "auto/security-log_sensitive": {
+      "name": "auto/security-log_sensitive",
+      "description": "Fix 2 security issues",
+      "issue_ids": [
+        "security::shared/session.js::security::log_sensitive::shared/session.js::509",
+        "security::shared/session.js::security::log_sensitive::shared/session.js::512"
+      ],
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "updated_at": "2026-12-11T17:51:55+00:00",
+      "auto": true,
+      "cluster_key": "detector::security::log_sensitive",
+      "action": "review and fix security issues",
+      "execution_status": "review",
+      "user_modified": false,
+      "action_type": "manual_fix",
+      "execution_policy": "planned_only"
+    },
+    "auto/test_coverage-untested_critical": {
+      "name": "auto/test_coverage-untested_critical",
+      "description": "Fix 31 test coverage issues",
+      "issue_ids": [
+        "test_coverage::driver/app.js",
+        "test_coverage::control/views/missions.js",
+        "test_coverage::shared/session.js",
+        "test_coverage::c/app.js",
+        "test_coverage::control/views/reports.js",
+        "test_coverage::control/views/fleet.js",
+        "test_coverage::shared/karim.js",
+        "test_coverage::control/views/lines.js",
+        "test_coverage::shared/guest.js",
+        "test_coverage::control/views/today.js",
+        "test_coverage::driver/fleet.js",
+        "test_coverage::driver/training.js",
+        "test_coverage::control/views/texts.js",
+        "test_coverage::portal/app.js",
+        "test_coverage::control/views/drivers.js",
+        "test_coverage::shared/xlsx.js",
+        "test_coverage::control/views/devices.js",
+        "test_coverage::control/views/settings.js",
+        "test_coverage::control/app.js",
+        "test_coverage::control/views/staff.js",
+        "test_coverage::control/data.js",
+        "test_coverage::control/views/prices.js",
+        "test_coverage::control/views/migrate.js",
+        "test_coverage::control/views/wake.js",
+        "test_coverage::control/views/requests.js",
+        "test_coverage::control/views/karim.js",
+        "test_coverage::shared/gvoice.js",
+        "test_coverage::control/views/overview.js",
+        "test_coverage::control/views/account.js",
+        "test_coverage::shared/voice.js",
+        "test_coverage::control/views/watch.js"
+      ],
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "updated_at": "2026-12-11T17:51:55+00:00",
+      "auto": true,
+      "cluster_key": "detector::test_coverage::untested_critical",
+      "action": "review test coverage gaps",
+      "execution_status": "review",
+      "user_modified": false,
+      "action_type": "refactor",
+      "execution_policy": "planned_only"
+    },
+    "auto/test_coverage-untested_module": {
+      "name": "auto/test_coverage-untested_module",
+      "description": "Fix 19 test coverage issues",
+      "issue_ids": [
+        "test_coverage::shared/ops.js",
+        "test_coverage::shared/core.js",
+        "test_coverage::shared/i18n.js",
+        "test_coverage::shared/wakecore.js",
+        "test_coverage::shared/fb.js",
+        "test_coverage::shared/report.js",
+        "test_coverage::shared/fleetcore.js",
+        "test_coverage::r/app.js",
+        "test_coverage::shared/flightcore.js",
+        "test_coverage::control/views/advances.js",
+        "test_coverage::control/views/_ui.js",
+        "test_coverage::shared/perms.js",
+        "test_coverage::control/views/training.js",
+        "test_coverage::control/views/vehicles.js",
+        "test_coverage::control/views/factories.js",
+        "test_coverage::shared/loud.js",
+        "test_coverage::control/views/groups.js",
+        "test_coverage::shared/training-content.js",
+        "test_coverage::shared/install.js"
+      ],
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "updated_at": "2026-12-11T17:51:55+00:00",
+      "auto": true,
+      "cluster_key": "detector::test_coverage::untested_module",
+      "action": "review test coverage gaps",
+      "execution_status": "review",
+      "user_modified": false,
+      "action_type": "refactor",
+      "execution_policy": "planned_only"
+    },
+    "auto/stale_exclude": {
+      "name": "auto/stale_exclude",
+      "description": "Fix 2 stale exclude issues",
+      "issue_ids": [
+        "stale_exclude::backend::backend",
+        "stale_exclude::.github::.github"
+      ],
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "updated_at": "2026-12-11T17:51:55+00:00",
+      "auto": true,
+      "cluster_key": "detector::stale_exclude",
+      "action": "remove stale exclusion or verify it's still needed",
+      "execution_status": "review",
+      "user_modified": false,
+      "action_type": "manual_fix",
+      "execution_policy": "planned_only"
+    },
+    "auto/initial-review": {
+      "name": "auto/initial-review",
+      "description": "Initial review of 20 unscored subjective dimensions",
+      "issue_ids": [
+        "subjective::abstraction_fitness",
+        "subjective::ai_generated_debt",
+        "subjective::api_surface_coherence",
+        "subjective::authorization_consistency",
+        "subjective::contract_coherence",
+        "subjective::convention_outlier",
+        "subjective::cross_module_architecture",
+        "subjective::dependency_health",
+        "subjective::design_coherence",
+        "subjective::error_consistency",
+        "subjective::high_level_elegance",
+        "subjective::incomplete_migration",
+        "subjective::initialization_coupling",
+        "subjective::logic_clarity",
+        "subjective::low_level_elegance",
+        "subjective::mid_level_elegance",
+        "subjective::naming_quality",
+        "subjective::package_organization",
+        "subjective::test_strategy",
+        "subjective::type_safety"
+      ],
+      "created_at": "2026-12-11T17:51:55+00:00",
+      "updated_at": "2026-12-11T17:51:55+00:00",
+      "auto": true,
+      "cluster_key": "subjective::unscored",
+      "action": "desloppify review --prepare --dimensions abstraction_fitness,ai_generated_debt,api_surface_coherence,authorization_consistency,contract_coherence,convention_outlier,cross_module_architecture,dependency_health,design_coherence,error_consistency,high_level_elegance,incomplete_migration,initialization_coupling,logic_clarity,low_level_elegance,mid_level_elegance,naming_quality,package_organization,test_strategy,type_safety",
+      "execution_status": "review",
+      "user_modified": false,
+      "action_type": "manual_fix",
+      "execution_policy": "planned_only"
+    }
+  },
+  "superseded": {},
+  "promoted_ids": [],
+  "plan_start_scores": {
+    "strict": 15.4,
+    "overall": 15.4,
+    "objective": 61.4,
+    "verified": 61.4
+  },
+  "refresh_state": {
+    "_subjective_migration_pruned": true,
+    "lifecycle_phase": "plan"
+  },
+  "execution_log": [
+    {
+      "timestamp": "2026-12-11T17:51:55+00:00",
+      "action": "sync_subjective",
+      "issue_ids": [],
+      "cluster_name": null,
+      "actor": "system",
+      "note": null,
+      "detail": {
+        "changes": true
+      }
+    },
+    {
+      "timestamp": "2026-12-11T17:51:55+00:00",
+      "action": "auto_cluster",
+      "issue_ids": [],
+      "cluster_name": null,
+      "actor": "system",
+      "note": null,
+      "detail": {
+        "changes": true
+      }
+    },
+    {
+      "timestamp": "2026-12-11T17:51:55+00:00",
+      "action": "sync_lifecycle_phase",
+      "issue_ids": [],
+      "cluster_name": null,
+      "actor": "system",
+      "note": null,
+      "detail": {
+        "phase": "review_initial"
+      }
+    },
+    {
+      "timestamp": "2026-12-11T17:51:55+00:00",
+      "action": "seed_start_scores",
+      "issue_ids": [],
+      "cluster_name": null,
+      "actor": "system",
+      "note": null,
+      "detail": {}
+    }
+  ],
+  "epic_triage_meta": {},
+  "commit_log": [],
+  "uncommitted_issues": [],
+  "commit_tracking_branch": null,
+  "scan_count_at_plan_start": 1
+}
