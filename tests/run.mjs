@@ -69,10 +69,11 @@ for (const f of ['shared/training-content.js', 'beta/shared/training-content.js'
   const box = { Intl, Date, Math, JSON, Set, String }; box.window = box; vm.createContext(box);
   vm.runInContext(read(f), box, { filename: f });
   const T = box.TP && box.TP.trainingContent; if (!T || !T.phraseCount) continue;
-  const at = s => Date.parse(s + 'T10:00:00Z'), st0 = at('2026-12-01');
-  ok(T.phraseCount(st0, null, at('2026-12-12')) === 4, f + ': phrases on Sun/Wed');
-  ok(T.phraseCount(st0, { on: false, offSince: at('2026-12-05') }, at('2026-12-12')) === 2, f + ': paused while off');
-  ok(T.phraseCount(st0, { on: true, pauses: [{ a: at('2026-12-05'), b: at('2026-12-08') }] }, at('2026-12-12')) === 3, f + ': carries on after a pause');
+  const at = s => Date.parse(s + 'T10:00:00Z'), st0 = at('2026-12-14');
+  ok(T.phraseCount(st0, null, at('2026-12-24')) === 4, f + ': phrases on Sun/Wed');
+  ok(T.phraseCount(st0, { on: false, offSince: at('2026-12-18') }, at('2026-12-24')) === 2, f + ': paused while off');
+  ok(T.phraseCount(st0, { on: true, pauses: [{ a: at('2026-12-18'), b: at('2026-12-21') }] }, at('2026-12-24')) === 3, f + ': carries on after a pause');
+  ok(T.phraseCount(at('2026-12-01'), null, at('2026-12-13')) === 6 + 1, f + ': old captains keep their phrases');
   ok(new Set(T.PHRASES.map(p => p[0].toLowerCase())).size === T.PHRASES.length && new Set(T.FINAL.map(q => q.q)).size === T.FINAL.length, f + ': no repeated phrases/questions');
 }
 console.log(`\n${passes} passed, ${fails} failed`);

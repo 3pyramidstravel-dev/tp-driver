@@ -78,7 +78,12 @@
   function phraseCount(start, cfg, now) {
     if (!start) return 1;
     const today = cairoDay(now);
-    let d = cairoDay(start), n = 1, guard = 0;
+    // captains who started before the switch keep the phrases they already had (old rule: one every 2 days)
+    const SWITCH = Date.UTC(2026, 11, 12, 22);
+    let n = 1, from = start;
+    if (start < SWITCH && now >= SWITCH) { n = Math.floor((SWITCH - start) / (2 * DAY)) + 1; from = SWITCH; }
+    else if (start < SWITCH) return Math.min(P.length, Math.floor((now - start) / (2 * DAY)) + 1);
+    let d = cairoDay(from === SWITCH ? SWITCH - DAY : from), guard = 0;
     while (d < today && guard++ < 2000) { d = nextDay(d); if ((wd(d) === 0 || wd(d) === 3) && !paused(cfg, d)) n++; }
     return Math.min(P.length, n);
   }
