@@ -17,3 +17,4 @@ for(const d of ms){const f=d.fields;const st=v(f.status);if(['done','cancelled']
  console.log('open',d.name.split('/').pop().slice(0,8),'day=',v(f.day),'st=',st,'last=',v(f.lastKey),'ev=',ev.join(','),'drv=',v(f.driverId),who[v(f.driverId)]||'');}
 const lk=await (await fetch(DB+'/settings/locks',{headers:H})).json();console.log('locks:',JSON.stringify(Object.keys((lk.fields)||{})));
 console.log('today',today);
+const pd=await (await fetch(DB+'/people/P-808ba9313b632301',{headers:H})).json();console.log('P808 fields:',Object.keys(pd.fields||{}).join(','),'nameAr=',v(pd.fields?.nameAr)||v(pd.fields?.name),'active=',v(pd.fields?.active));
