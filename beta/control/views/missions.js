@@ -551,14 +551,20 @@
     TP.audit('mission.cancel', m.title, m.day);
     TP.wakeTouch && TP.wakeTouch(m.day);
   }
-  async function finishAdmin(mid) {
+  function closeStuck(mid, kind) {
     const m = find(mid);
-    if (!m) return;
-    if (TP.period.workLocked(m.factoryId, m.driverId, m.day)) return TP.toast(TP.period.LOCKED_MSG, 'warn');
-    if (!(await TP.confirm('إنهاء بواسطة الإدارة', `مشوار "${m.title}" يوم ${m.day} مع ${TP.q.dname(m.driverId)} هيتقفل كمنتهي، والكابتن هيقدر يكمل مشاويره العادية.`, 'إنهاء المشوار', false))) return;
-    await TP.fb.update('missions/' + mid, { status: 'done', adminClosed: true, adminNote: 'أغلقته الإدارة — الكابتن لم يضغط نهاية المهمة (آخر خطوة: ' + (m.lastKey || 'لم يبدأ') + ')', updatedAt: TP.fb.ts() });
-    TP.audit('mission.adminClose', m.title, m.day);
-    TP.toast('اتقفل المشوار ✓');
+    if (!m) return Promise.resolve();
+    if (TP.period.workLocked(m.factoryId, m.driverId, m.day)) { TP.toast(TP.period.LOCKED_MSG, 'warn'); return Promise.resolve(); }
+    const done = kind === 'done';
+    TP.openModal(done ? 'إنهاء بواسطة الإدارة' : 'إلغاء المأمورية', `<p style="margin-bottom:10px">"${esc(m.title || '')}" — ${esc(m.day)} — ${esc(TP.q.dname(m.driverId) || '')}</p>
+      <label class="field"><span>السبب</span><textarea class="input" id="stuckWhy" rows="3" placeholder="${done ? 'مثلاً: المشوار اتعمل والكابتن نسي يقفل' : 'مثلاً: المشوار ماتعملش'}"></textarea></label>`, async () => {
+      const why = (TP.$('#stuckWhy').value || '').trim();
+      if (!why) { TP.toast('اكتب السبب'); return false; }
+      await TP.fb.update('missions/' + mid, { status: done ? 'done' : 'cancelled', adminClosed: true, adminNote: why + ' (آخر خطوة: ' + (m.lastKey || 'لم يبدأ') + ')', closedBy: S.person.name || '', closedAt: TP.now(), updatedAt: TP.fb.ts() });
+      TP.audit(done ? 'mission.adminClose' : 'mission.adminCancel', m.title, m.day);
+      TP.toast(done ? 'اتقفل المشوار ✓' : 'اتلغى المشوار ✓');
+    }, { saveLabel: done ? 'إنهاء المشوار' : 'إلغاء المشوار', danger: !done });
+    return Promise.resolve();
   }
   async function remove(mid) {
     const m = find(mid);
@@ -598,11 +604,12 @@
       const months = [O.addMonths(M, -1), M, O.addMonths(M, 1)];
       const filters = [['open', 'المفتوحة'], ['done', 'اللي خلصت'], ['all', 'الكل']].concat(seePrice ? [['unpriced', 'من غير سعر']] : []);
       const usage = D.flightUsage && D.flightUsage.month === M ? D.flightUsage.calls || 0 : 0, limit = Number(D.settings.flightMonthlyLimit) || 190;
-      const stuck = canEdit ? live.list.filter(m => m.day < today && (m.status === 'assigned' || m.status === 'active')).sort((a, b) => a.day.localeCompare(b.day)) : [];
+      const canClose = canEdit || S.can('times.correct') || S.can('wake.supervise');
+      const stuck = canClose ? live.list.filter(m => m.day < today && (m.status === 'assigned' || m.status === 'active')).sort((a, b) => a.day.localeCompare(b.day)) : [];
       root.innerHTML = (stuck.length ? `<section class="card" style="border:1px solid #d4a017;margin-bottom:14px">
         <h3 style="margin:0 0 8px">⚠️ مأموريات معلقة (${stuck.length})</h3>
         <p class="muted small" style="margin-bottom:10px">يومها عدّى ولسه متقفلتش — الكابتن ميقدرش يقفلها بنفسه بعد ظهر اليوم التالي.</p>
-        <div class="table-wrap"><table class="tbl"><tbody>${stuck.map(m => `<tr><td>${esc(m.day)} ${esc(m.time || '')}</td><td><b>${esc(m.title || '')}</b></td><td>${esc(TP.q.dname(m.driverId) || '')}</td><td class="muted small">آخر خطوة: ${esc(m.lastKey || 'لم يبدأ')}</td><td class="acts"><button class="btn btn-gold btn-sm" data-finish="${esc(m.id)}">إنهاء بواسطة الإدارة</button><button class="icon-btn" title="إلغاء" data-cancel="${esc(m.id)}">${TP.icon('x', 16)}</button></td></tr>`).join('')}</tbody></table></div>
+        <div class="table-wrap"><table class="tbl"><tbody>${stuck.map(m => `<tr><td>${esc(m.day)} ${esc(m.time || '')}</td><td><b>${esc(m.title || '')}</b></td><td>${esc(TP.q.dname(m.driverId) || '')}</td><td class="muted small">آخر خطوة: ${esc(m.lastKey || 'لم يبدأ')}</td><td class="acts"><button class="btn btn-gold btn-sm" data-finish="${esc(m.id)}">إنهاء بواسطة الإدارة</button><button class="btn btn-ghost btn-sm" data-stuckx="${esc(m.id)}">إلغاء</button></td></tr>`).join('')}</tbody></table></div>
       </section>` : '') + `<section class="card">
         <div class="toolbar">
           <div class="chips">${months.map(m => `<button class="chip ${state.month === m ? 'active' : ''}" data-month="${m}">${esc(O.monthName(m))}</button>`).join('')}<input class="input" type="month" id="mMonthPick" title="شهر تاني" style="width:auto;min-width:150px" value="${esc(state.month)}"></div>
@@ -640,7 +647,8 @@
       root.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => openEditor(b.dataset.edit));
       root.querySelectorAll('[data-links]').forEach(b => b.onclick = () => openLinks(b.dataset.links).catch(e => TP.toast(TP.errorText(e), 'warn')));
       root.querySelectorAll('[data-price]').forEach(b => b.onclick = () => openPrice(b.dataset.price));
-      root.querySelectorAll('[data-finish]').forEach(b => b.onclick = () => guard(finishAdmin)(b.dataset.finish));
+      root.querySelectorAll('[data-finish]').forEach(b => b.onclick = () => guard(id => closeStuck(id, 'done'))(b.dataset.finish));
+      root.querySelectorAll('[data-stuckx]').forEach(b => b.onclick = () => guard(id => closeStuck(id, 'cancel'))(b.dataset.stuckx));
       root.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => guard(cancel)(b.dataset.cancel));
       root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => guard(remove)(b.dataset.del));
     }

@@ -533,6 +533,11 @@ service cloud.firestore {
       allow update: if ((can('missions.manage')
         || (can('times.correct') && changed().hasOnly(['events', 'lastKey', 'status', 'updatedAt']))
         // the wake-up supervisor hands the trip to a substitute
+        // managers & supervisors close a mission the captain left open after its day
+        || ((can('times.correct') || can('wake.supervise')) && resource.data.status in ['assigned', 'active']
+            && request.resource.data.status in ['done', 'cancelled'] && request.resource.data.adminClosed == true
+            && changed().hasOnly(['status', 'adminClosed', 'adminNote', 'closedBy', 'closedAt', 'updatedAt'])
+            && request.time > timestamp.date(int(resource.data.day[0:4]), int(resource.data.day[5:7]), int(resource.data.day[8:10])) + duration.value(1, 'd'))
         || (can('wake.supervise') && changed().hasOnly(['driverId', 'subFrom', 'updatedAt', 'ack']) && (!('ack' in changed()) || !('ack' in request.resource.data))))
           && !workLocked(resource.data) && !workLocked(request.resource.data))
         || (isDriver() && resource.data.driverId == me().personId
