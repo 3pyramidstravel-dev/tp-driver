@@ -1223,11 +1223,14 @@
   }
   setInterval(trackerGate, 4000);
   // during a trip, if the tracker went quiet for 3 min: one big button brings it back (a tap is what Android needs)
+  let tripSince = 0;
   function tripNudge() {
     let b = document.getElementById('tpNudge');
     const hs = tripSet(), quiet = trk && trk.ok && hs.length && (!trk.live || TP.now() - trk.live > 180000);
     if (!quiet) { if (b) b.remove(); return; }
-    if (trk.live && TP.now() - trk.live > 600000) violation('التتبع وقف أكتر من 10 دقايق أثناء الرحلة');
+    // count only from when the trip really started (captain pressed start / customer is on) — not an old ping from yesterday
+    if (!onTrip()) { tripSince = 0; } else { if (!tripSince) tripSince = TP.now();
+      if (TP.now() - Math.max(trk.live || 0, tripSince) > 600000) violation('التتبع وقف أكتر من 10 دقايق أثناء الرحلة'); }
     if (!b) {
       b = document.createElement('a'); b.id = 'tpNudge';
       b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:9998;display:block;text-align:center;padding:16px;border-radius:16px;background:#b3261e;color:#fff;font:700 18px Cairo,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);text-decoration:none';
