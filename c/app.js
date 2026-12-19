@@ -295,7 +295,8 @@
     const d = st.doc, stars = st.rateStars;
     if (!stars) return TP.toast(tx('pickStars'));
     // the cloud alarm files it for this ride's driver (once a day, only for a ride that happened)
-    await save({ rate: { day: d.day, stars, note: st.rateNote.trim().slice(0, 300) }, rateDay: d.day }).then(() => TP.toast(tx('rateThanks'))).catch(() => {});
+    const note = st.rateNote.trim().slice(0, 300);
+    await save({ rate: { day: d.day, stars, note }, rateDay: d.day }).then(() => { TP.toast(tx('rateThanks')); mailRating(d, stars, note); if (stars === 5) st.askGoogle = true; }).catch(() => {});
   }
   const tx = (k, v) => t(k, v);
 
@@ -333,7 +334,12 @@
   function render() {
     const d = st.doc, m = main();
     applyLang();
-    if (!token) { m.innerHTML = `<section class="glass card c-card"><h1>${esc(t('linkMissing'))}</h1><p class="muted">${esc(t('linkMissing2'))}</p></section>`; return; }
+    if (!token) {
+      document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr';
+      { const f = TP.$('#cFoot'); if (f) f.textContent = 'Three Pyramids Travel · This link is private to you — please do not share it'; }
+      m.innerHTML = `<section class="glass card c-card c-nolink" dir="ltr">${GUIDE_SVG}<div><span class="caps">Your private trip page</span><h1>Please open your trip link from WhatsApp</h1><p class="c-sub">Your personal link is in the message from Three Pyramids Travel. Tap it once, and this phone will open your trip directly next time.</p></div>${waTeamBtn()}</section>`;
+      return;
+    }
     if (d === undefined) return;
     if (d === null) { m.innerHTML = `<section class="glass card c-card"><h1>${esc(t('linkDead'))}</h1><p class="muted">${esc(t('linkDead2'))}</p>${opsBtn()}</section>`; return; }
     const s = status(d), me = mine();
@@ -389,12 +395,15 @@
     if (isToday(d) && ['dropped', 'evening', 'done'].includes(s) && me.rateDay !== d.day && d.driverId) {
       h += `<div class="c-rate"><b>${esc(t('rateQ'))}</b><div class="stars">${[1, 2, 3, 4, 5].map(n => `<button type="button" data-star="${n}" class="${n <= st.rateStars ? 'on' : ''}" aria-label="${n}">★</button>`).join('')}</div>
         <input class="input" id="rNote" maxlength="300" placeholder="${esc(t('rateNote'))}" value="${esc(st.rateNote)}"><button type="button" class="btn btn-primary btn-block" id="rGo">${esc(t('rateSend'))}</button></div>`;
-    } else if (isToday(d) && me.rateDay === d.day) h += `<p class="muted small" style="text-align:center">${esc(t('rateThanks'))}</p>`;
+    } else if (isToday(d) && me.rateDay === d.day) {
+      h += `<p class="muted small" style="text-align:center">${esc(t('rateThanks'))}</p>`;
+      if (st.askGoogle) h += lang() === 'ar' ? `<div class="c-google"><b>شكرًا على الخمس نجوم!</b><span>ممكن تشارك تجربتك على جوجل؟ مش هتاخد غير 20 ثانية.</span><a class="btn btn-gold btn-block" href="${esc(GOOGLE_REVIEW)}" target="_blank" rel="noopener">قيّمنا على جوجل</a></div>` : `<div class="c-google" dir="ltr"><b>Thank you for the five stars!</b><span>Would you share your experience on Google? It takes 20 seconds.</span><a class="btn btn-gold btn-block" href="${esc(GOOGLE_REVIEW)}" target="_blank" rel="noopener">Review us on Google</a></div>`;
+    }
     // notifications
     const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
     if (!me.fcm && perm !== 'unsupported' && !['done', 'cancelled'].includes(s)) h += `<div class="banner warn c-push">${TP.icon('bell')}<span class="grow">${esc(t('pushBanner'))}</span><button type="button" class="btn btn-primary btn-sm" id="pushOn">${esc(t('pushOn'))}</button></div>`;
     else if (perm === 'unsupported' && !['done', 'cancelled'].includes(s)) h += `<p class="muted small">${esc(t('pushNo'))}${/iP(hone|ad)/.test(navigator.userAgent) ? esc(t('pushIos')) : ''}.</p>`;
-    h += opsBtn() + sosBtn(d, s) + '</section>';
+    h += waTeamBtn() + opsBtn() + sosBtn(d, s) + installHtml() + '</section>';
     // keep the typed note and the focus while the page refreshes
     const focused = document.activeElement && document.activeElement.id;
     m.innerHTML = h;
@@ -403,6 +412,9 @@
     const on = (id, fn) => { const el = TP.$('#' + id); if (el) el.onclick = fn; };
     on('sToday', () => setSkip(today(), true)); on('sTomorrow', () => setSkip(O.addDays(today(), 1), true));
     on('sUndo', () => setSkip(today(), false)); on('sUndoT', () => setSkip(O.addDays(today(), 1), false));
+    noteTripDay(d.day);
+    on('instNo', () => { TP.store.set('tp-c-install-no', 1); render(); });
+    on('instGo', async () => { if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { /* dismissed */ } installEvt = null; } else TP.toast('Open your browser menu and choose “Add to Home screen”.'); render(); });
     on('pushOn', enablePush); on('rGo', rate); on('sOn', () => { unlockSound(); beep(); render(); });
     on('aLanded', () => airportSay('landed')); on('aOut', () => airportSay('out'));
     const ls = TP.$('#lSel'); if (ls) ls.onchange = () => { st.lang = ls.value; TP.store.set('tp-c-lang-' + token, st.lang); st.map = null; render(); };
@@ -410,6 +422,37 @@
     TP.$$('[data-star]', m).forEach(b => b.onclick = () => { st.rateStars = Number(b.dataset.star); TP.$$('[data-star]', m).forEach(x => x.classList.toggle('on', Number(x.dataset.star) <= st.rateStars)); });
     if (['idle', 'near', 'arrived', 'picked'].includes(s) && isToday(d) && lv && lv.pos) drawMap(d, lv.pos, s); else if (st.map) { try { st.map.m.remove(); } catch (e) { /* gone */ } st.map = null; }
     popup(d, s);
+  }
+  const GUIDE_SVG = `<img class="c-guide" src="host.webp?v=1" width="150" height="150" alt="Our guest relations host pointing to WhatsApp">`;
+  const OLD_SVG = `<svg class="c-guide" viewBox="0 0 200 200" role="img" aria-label="Our guest relations host pointing to your WhatsApp link"><circle cx="100" cy="100" r="96" fill="#18181b" stroke="#c9a96e" stroke-width="2"/><path d="M60 196c2-40 14-62 40-66s38 26 40 66" fill="#0e0e10" stroke="#c9a96e" stroke-width="2"/><path d="M86 130l14 22 14-22" fill="none" stroke="#c9a96e" stroke-width="2"/><circle cx="100" cy="88" r="24" fill="#e9cfb3"/><path d="M76 86c0-22 12-32 26-32 16 0 26 12 24 34-6-12-14-18-26-18-10 0-18 6-24 16z" fill="#2a1d14"/><path d="M76 86c-4 18 0 34 6 40M124 86c4 18 0 34-6 40" fill="none" stroke="#2a1d14" stroke-width="6" stroke-linecap="round"/><path d="M138 150l26-34" stroke="#e9cfb3" stroke-width="9" stroke-linecap="round"/><path d="M132 160l8-12" stroke="#0e0e10" stroke-width="14" stroke-linecap="round"/><g transform="translate(150 40)"><rect x="0" y="0" width="40" height="40" rx="12" fill="#c9a96e"/><path d="M20 9a11 11 0 0 0-9.5 16.6L9 31l5.6-1.5A11 11 0 1 0 20 9z" fill="none" stroke="#0e0e10" stroke-width="2.4"/></g><path d="M164 112l-4-26" stroke="#c9a96e" stroke-width="2" stroke-dasharray="3 4"/></svg>`;
+  const TEAM_PHONE = '01000899003';
+  function waTeamBtn() {
+    const ph = (st.info && st.info.opsPhone) || TEAM_PHONE;
+    const wa = TP.waLink ? TP.waLink(ph, 'Hello Three Pyramids guest team,') : 'https://wa.me/201000899003';
+    const ar = st.doc && lang() === 'ar';
+    return wa ? `<a class="btn btn-gold btn-block c-wa" href="${esc(wa)}" target="_blank" rel="noopener">${ar ? 'كلّم فريق خدمة الضيوف على واتساب' : 'WhatsApp our guest team'}</a>` : '';
+  }
+  const GOOGLE_REVIEW = 'https://search.google.com/local/writereview?placeid=ChIJqXN6ji4H-BQR3wA5PvzFEiY';
+  /** Every rating also reaches management by email (free relay; first message asks the inbox owner to confirm once). */
+  function mailRating(d, stars, note) {
+    try {
+      const low = stars <= 3, drv = (st.card && st.card.name) || '';
+      const body = { _subject: (low ? '⚠️ Low rating ' : '⭐ New rating ') + stars + '/5 — ' + (d.fromName || '') + ' → ' + (d.toName || ''), _template: 'table', _captcha: 'false',
+        Stars: stars + ' / 5', Comment: note || '—', Captain: drv || '—', Route: (d.fromName || '') + ' → ' + (d.toName || ''), Date: d.day || '', Client: d.factoryName || d.lineName || '—', Type: d.kind || '' };
+      fetch('https://formsubmit.co/ajax/ahmedsamir@3pyramidstravel.com', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
+    } catch (e) { /* the rating is saved anyway */ }
+  }
+  /** After the 3rd trip day on this phone, invite frequent clients to add the app to their home screen. */
+  let installEvt = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+  function tripDays() { const days = TP.store.get('tp-c-days', []) || []; return Array.isArray(days) ? days : []; }
+  function noteTripDay(day) { if (!day) return; const days = tripDays(); if (!days.includes(day)) { days.push(day); TP.store.set('tp-c-days', days.slice(-30)); } }
+  function installHtml() {
+    const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+    if (standalone || tripDays().length < 3 || TP.store.get('tp-c-install-no', 0)) return '';
+    const ios = /iP(hone|ad)/.test(navigator.userAgent);
+    if (lang() === 'ar') return `<div class="c-install"><b>بتستخدم خدمتنا كتير؟</b><span>ضيف ثري بيراميدز على موبايلك وافتح كل رحلة بضغطة واحدة.</span>${ios ? '<small>اضغط مشاركة، وبعدين "إضافة إلى الشاشة الرئيسية".</small>' : '<button type="button" class="btn btn-gold btn-sm" id="instGo">ضيفه على الموبايل</button>'}<button type="button" class="link c-install-x" id="instNo">مش دلوقتي</button></div>`;
+    return `<div class="c-install" dir="ltr"><b>Using our service often?</b><span>Add Three Pyramids to your phone and open every trip in one tap.</span>${ios ? '<small>Tap Share, then “Add to Home Screen”.</small>' : '<button type="button" class="btn btn-gold btn-sm" id="instGo">Add to phone</button>'}<button type="button" class="link c-install-x" id="instNo">Not now</button></div>`;
   }
   function opsBtn() {
     const ph = st.info && st.info.opsPhone;
@@ -452,7 +495,7 @@
     try {
       const base = new URL('./', location.href).href, icon = new URL('../shared/icon-192.png', location.href).href;
       const man = { name: 'Three Pyramids — عربيتك', short_name: 'عربيتك', lang: 'ar', dir: 'rtl', start_url: base + '#' + token, scope: base, display: 'standalone',
-        background_color: '#3b0d0f', theme_color: '#3b0d0f', icons: [{ src: icon, sizes: '192x192', type: 'image/png', purpose: 'any' }] };
+        background_color: '#0e0e10', theme_color: '#0e0e10', icons: [{ src: icon, sizes: '192x192', type: 'image/png', purpose: 'any' }] };
       const link = document.querySelector('link[rel="manifest"]');
       if (link) link.href = URL.createObjectURL(new Blob([JSON.stringify(man)], { type: 'application/manifest+json' }));
     } catch (e) { /* the plain manifest stays */ }

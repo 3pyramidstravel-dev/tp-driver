@@ -157,6 +157,22 @@
     TP.toast(n ? `اتحفظ ${n} ✓` : 'مفيش جديد يتحفظ'); TP.rerender();
   }
 
+  // "السواق في الطريق إليك" on/off (agreed 20 Dec): off = the cloud alarm skips that push only; the live map stays
+  const cm = { doc: undefined };
+  function loadCm() { if (cm.doc !== undefined) return; cm.doc = null; TP.fb.get('public/custmsg').then(d => { cm.doc = d || {}; TP.rerender(); }).catch(() => { cm.doc = {}; }); }
+  function cmHtml() {
+    if (!(TP.session && TP.session.can && TP.session.can('settings.edit'))) return '';
+    const on = !(cm.doc && cm.doc.nearOn === false);
+    return `<section class="card"><div class="card-head"><h3>${on ? '🟢' : '⏸️'} رسالة "السواق في الطريق إليك"</h3>
+      <button class="btn ${on ? '' : 'btn-primary'}" type="button" id="cmSwitch">${on ? 'إيقاف الرسالة' : 'تشغيل الرسالة'}</button></div>
+      <p class="small muted">${on ? 'شغالة: العميل بيوصله إشعار أول ما الكابتن يتحرك له.' : 'متوقفة: مفيش إشعار "في الطريق" بيتبعت للعملاء. الخريطة اللايف في لينك العميل شغالة عادي.'}</p></section>`;
+  }
+  async function toggleCm() {
+    const on = !(cm.doc && cm.doc.nearOn === false);
+    if (!confirm(on ? 'توقف رسالة "السواق في الطريق إليك" لكل العملاء؟' : 'تشغّل رسالة "السواق في الطريق إليك" تاني؟')) return;
+    try { await TP.fb.set('public/custmsg', { nearOn: !on, at: TP.now() }); cm.doc = { nearOn: !on }; TP.toast(on ? 'الرسالة اتوقفت' : 'الرسالة اشتغلت'); TP.rerender(); }
+    catch (e) { TP.toast('مقدرتش أغيّر — محتاج صلاحية الإعدادات', 'warn'); }
+  }
   TP.views.settings = {
     deps: ['settings'],
     render(root) {
@@ -175,6 +191,7 @@
         </section>
         <div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary btn-lg" id="saveS">${TP.icon('check', 18)}حفظ الإعدادات</button></div>`;
       root.querySelector('#saveS').onclick = () => save().catch(e => TP.toast(TP.errorText(e), 'warn'));
+      loadCm(); root.insertAdjacentHTML('afterbegin', cmHtml()); { const b = root.querySelector('#cmSwitch'); if (b) b.onclick = toggleCm; }
       loadMeet();
       root.insertAdjacentHTML('beforeend', meetHtml());
       root.querySelectorAll('[data-meetph]').forEach(i => i.onchange = async () => {
