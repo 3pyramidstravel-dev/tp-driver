@@ -336,6 +336,7 @@
     applyLang();
     if (!token) {
       document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr';
+      { const f = TP.$('#cFoot'); if (f) f.textContent = 'Three Pyramids Travel · This link is private to you — please do not share it'; }
       m.innerHTML = `<section class="glass card c-card c-nolink" dir="ltr">${GUIDE_SVG}<div><span class="caps">Your private trip page</span><h1>Please open your trip link from WhatsApp</h1><p class="c-sub">Your personal link is in the message from Three Pyramids Travel. Tap it once, and this phone will open your trip directly next time.</p></div>${waTeamBtn()}</section>`;
       return;
     }
@@ -396,7 +397,7 @@
         <input class="input" id="rNote" maxlength="300" placeholder="${esc(t('rateNote'))}" value="${esc(st.rateNote)}"><button type="button" class="btn btn-primary btn-block" id="rGo">${esc(t('rateSend'))}</button></div>`;
     } else if (isToday(d) && me.rateDay === d.day) {
       h += `<p class="muted small" style="text-align:center">${esc(t('rateThanks'))}</p>`;
-      if (st.askGoogle) h += `<div class="c-google" dir="ltr"><b>Thank you for the five stars!</b><span>Would you share your experience on Google? It takes 20 seconds.</span><a class="btn btn-gold btn-block" href="${esc(GOOGLE_REVIEW)}" target="_blank" rel="noopener">Review us on Google</a></div>`;
+      if (st.askGoogle) h += lang() === 'ar' ? `<div class="c-google"><b>شكرًا على الخمس نجوم!</b><span>ممكن تشارك تجربتك على جوجل؟ مش هتاخد غير 20 ثانية.</span><a class="btn btn-gold btn-block" href="${esc(GOOGLE_REVIEW)}" target="_blank" rel="noopener">قيّمنا على جوجل</a></div>` : `<div class="c-google" dir="ltr"><b>Thank you for the five stars!</b><span>Would you share your experience on Google? It takes 20 seconds.</span><a class="btn btn-gold btn-block" href="${esc(GOOGLE_REVIEW)}" target="_blank" rel="noopener">Review us on Google</a></div>`;
     }
     // notifications
     const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
@@ -422,12 +423,14 @@
     if (['idle', 'near', 'arrived', 'picked'].includes(s) && isToday(d) && lv && lv.pos) drawMap(d, lv.pos, s); else if (st.map) { try { st.map.m.remove(); } catch (e) { /* gone */ } st.map = null; }
     popup(d, s);
   }
-  const GUIDE_SVG = `<svg class="c-guide" viewBox="0 0 200 200" role="img" aria-label="Our guest relations host pointing to your WhatsApp link"><circle cx="100" cy="100" r="96" fill="#18181b" stroke="#c9a96e" stroke-width="2"/><path d="M60 196c2-40 14-62 40-66s38 26 40 66" fill="#0e0e10" stroke="#c9a96e" stroke-width="2"/><path d="M86 130l14 22 14-22" fill="none" stroke="#c9a96e" stroke-width="2"/><circle cx="100" cy="88" r="24" fill="#e9cfb3"/><path d="M76 86c0-22 12-32 26-32 16 0 26 12 24 34-6-12-14-18-26-18-10 0-18 6-24 16z" fill="#2a1d14"/><path d="M76 86c-4 18 0 34 6 40M124 86c4 18 0 34-6 40" fill="none" stroke="#2a1d14" stroke-width="6" stroke-linecap="round"/><path d="M138 150l26-34" stroke="#e9cfb3" stroke-width="9" stroke-linecap="round"/><path d="M132 160l8-12" stroke="#0e0e10" stroke-width="14" stroke-linecap="round"/><g transform="translate(150 40)"><rect x="0" y="0" width="40" height="40" rx="12" fill="#c9a96e"/><path d="M20 9a11 11 0 0 0-9.5 16.6L9 31l5.6-1.5A11 11 0 1 0 20 9z" fill="none" stroke="#0e0e10" stroke-width="2.4"/></g><path d="M164 112l-4-26" stroke="#c9a96e" stroke-width="2" stroke-dasharray="3 4"/></svg>`;
+  const GUIDE_SVG = `<img class="c-guide" src="host.webp?v=1" width="150" height="150" alt="Our guest relations host pointing to WhatsApp">`;
+  const OLD_SVG = `<svg class="c-guide" viewBox="0 0 200 200" role="img" aria-label="Our guest relations host pointing to your WhatsApp link"><circle cx="100" cy="100" r="96" fill="#18181b" stroke="#c9a96e" stroke-width="2"/><path d="M60 196c2-40 14-62 40-66s38 26 40 66" fill="#0e0e10" stroke="#c9a96e" stroke-width="2"/><path d="M86 130l14 22 14-22" fill="none" stroke="#c9a96e" stroke-width="2"/><circle cx="100" cy="88" r="24" fill="#e9cfb3"/><path d="M76 86c0-22 12-32 26-32 16 0 26 12 24 34-6-12-14-18-26-18-10 0-18 6-24 16z" fill="#2a1d14"/><path d="M76 86c-4 18 0 34 6 40M124 86c4 18 0 34-6 40" fill="none" stroke="#2a1d14" stroke-width="6" stroke-linecap="round"/><path d="M138 150l26-34" stroke="#e9cfb3" stroke-width="9" stroke-linecap="round"/><path d="M132 160l8-12" stroke="#0e0e10" stroke-width="14" stroke-linecap="round"/><g transform="translate(150 40)"><rect x="0" y="0" width="40" height="40" rx="12" fill="#c9a96e"/><path d="M20 9a11 11 0 0 0-9.5 16.6L9 31l5.6-1.5A11 11 0 1 0 20 9z" fill="none" stroke="#0e0e10" stroke-width="2.4"/></g><path d="M164 112l-4-26" stroke="#c9a96e" stroke-width="2" stroke-dasharray="3 4"/></svg>`;
   const TEAM_PHONE = '01000899003';
   function waTeamBtn() {
     const ph = (st.info && st.info.opsPhone) || TEAM_PHONE;
     const wa = TP.waLink ? TP.waLink(ph, 'Hello Three Pyramids guest team,') : 'https://wa.me/201000899003';
-    return wa ? `<a class="btn btn-gold btn-block c-wa" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp our guest team</a>` : '';
+    const ar = st.doc && lang() === 'ar';
+    return wa ? `<a class="btn btn-gold btn-block c-wa" href="${esc(wa)}" target="_blank" rel="noopener">${ar ? 'كلّم فريق خدمة الضيوف على واتساب' : 'WhatsApp our guest team'}</a>` : '';
   }
   const GOOGLE_REVIEW = 'https://search.google.com/local/writereview?placeid=ChIJqXN6ji4H-BQR3wA5PvzFEiY';
   /** Every rating also reaches management by email (free relay; first message asks the inbox owner to confirm once). */
@@ -448,6 +451,7 @@
     const standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
     if (standalone || tripDays().length < 3 || TP.store.get('tp-c-install-no', 0)) return '';
     const ios = /iP(hone|ad)/.test(navigator.userAgent);
+    if (lang() === 'ar') return `<div class="c-install"><b>بتستخدم خدمتنا كتير؟</b><span>ضيف ثري بيراميدز على موبايلك وافتح كل رحلة بضغطة واحدة.</span>${ios ? '<small>اضغط مشاركة، وبعدين "إضافة إلى الشاشة الرئيسية".</small>' : '<button type="button" class="btn btn-gold btn-sm" id="instGo">ضيفه على الموبايل</button>'}<button type="button" class="link c-install-x" id="instNo">مش دلوقتي</button></div>`;
     return `<div class="c-install" dir="ltr"><b>Using our service often?</b><span>Add Three Pyramids to your phone and open every trip in one tap.</span>${ios ? '<small>Tap Share, then “Add to Home Screen”.</small>' : '<button type="button" class="btn btn-gold btn-sm" id="instGo">Add to phone</button>'}<button type="button" class="link c-install-x" id="instNo">Not now</button></div>`;
   }
   function opsBtn() {
