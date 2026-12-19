@@ -68,3 +68,9 @@ html[dir="ltr"] .c-card { text-align: left; }
 /* map markers: the car (turns the way it drives) and the customer's pin */
 .c-mk { background: none; border: 0; }
 .c-car { width: 44px; height: 44px; transition: transform .8s ease; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
+
+/* luxury hero photo at the top of the page */
+.c-hero { margin: calc(-14px - env(safe-area-inset-top)) -16px 0; position: relative; }
+.c-hero img { display: block; width: 100%; height: auto; max-height: 62vh; object-fit: cover; object-position: center top; }
+.c-hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 90px; background: linear-gradient(180deg, rgba(14,14,16,0), #0e0e10); }
+.c-hero + main { margin-top: -40px; position: relative; z-index: 2; }
