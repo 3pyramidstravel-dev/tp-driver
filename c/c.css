@@ -87,3 +87,6 @@ html[dir="ltr"] .c-card { text-align: left; }
 .c-install-x { align-self: center; color: #cfc6b6; font-size: 13px; }
 .c-wa, .c-google .btn { text-decoration: none; }
 .c-guide { border-radius: 50%; border: 2px solid #c9a96e; object-fit: cover; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+
+/* on a trip page the photo is shorter, so the map and status show without scrolling */
+.c-has-trip .c-hero img { max-height: 34vh; object-position: center 62%; }
