@@ -85,3 +85,4 @@ html[dir="ltr"] .c-card { text-align: left; }
 .c-google span, .c-install span, .c-install small { color: #cfc6b6; font-size: 14px; line-height: 1.5; }
 .c-install .btn { align-self: center; }
 .c-install-x { align-self: center; color: #cfc6b6; font-size: 13px; }
+.c-wa, .c-google .btn { text-decoration: none; }
