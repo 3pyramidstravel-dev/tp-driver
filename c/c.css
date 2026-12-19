@@ -90,3 +90,4 @@ html[dir="ltr"] .c-card { text-align: left; }
 
 /* on a trip page the photo is shorter, so the map and status show without scrolling */
 .c-has-trip .c-hero img { max-height: 34vh; object-position: center 62%; }
+.c-ops, .c-sos, .c-wa { text-decoration: none !important; }
