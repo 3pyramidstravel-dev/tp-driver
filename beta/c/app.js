@@ -22,7 +22,9 @@
   const st = { h: '', doc: undefined, live: null, ans: undefined, card: null, cardFor: '', photo: null, info: null, rateStars: 0, rateNote: '',
     popKey: '', map: null, mapFail: false, busy: false, soundOk: false, sign: null, meet: null, meetPhoto: {}, lang: TP.store.get('tp-c-lang-' + token, '') };
   /* ---------- the guest's language: chosen by the staff for this trip, or by him on the page ---------- */
-  const lang = () => (I.ok(st.lang) ? st.lang : (st.doc && I.ok(st.doc.lang) ? st.doc.lang : 'ar'));
+  // (agreed) guests on trips / airport work read English even when Arabic was left on the trip; fixed lines stay Arabic
+  const lang = () => { if (I.ok(st.lang)) return st.lang; const d = st.doc, l = d && I.ok(d.lang) ? d.lang : 'ar'; return d && d.kind === 'mission' && l === 'ar' ? 'en' : l; };
+  const placeName = (ar, en) => lang() === 'ar' ? (ar || '') : ((en && !/[\u0600-\u06FF]/.test(en) ? en : '') || (TP.placeEn && TP.placeEn(ar)) || ar || '');
   const t = (k, v) => I.t(lang(), k, v);
   // new wording saved in "تعديل التطبيق" shows at once
   window.addEventListener('tp-texts', () => { try { render(); } catch (e) { /* next update redraws */ } });
@@ -367,7 +369,7 @@
     const name = I.honor(lang(), d.name, d.sex);
     let h = `<section class="glass card c-card">${langPick()}<div class="c-hello">${esc(t('hello', { n: name }))}</div>`;
     if (d.kind === 'line') h += `<div class="c-sub">${esc(d.lineName || '')}${d.factoryName ? ' — ' + esc(d.factoryName) : ''}<br>نقطتك: <b>${esc(d.pointName || '')}</b>${d.morningTime ? ` · العربية بتبدأ الساعة ${esc(O.hm12(d.morningTime))}` : ''}</div>`;
-    else h += `<div class="c-sub"><b>${esc(lang() === 'ar' ? (d.title || t('yourRide')) : t('yourRide'))}</b><br>${esc(dayOf(d.day))}${d.time ? ' · ' + esc(timeOf(d.day, d.time)) : ''}<br><bdi>${esc(d.fromName || '')}</bdi>${d.toName ? (lang() === 'ar' ? ' ← ' : ' → ') + '<bdi>' + esc(d.toName) + '</bdi>' : ''}</div>${flightHtml(d.flight)}${delayHtml(d)}`;
+    else h += `<div class="c-sub"><b>${esc(lang() === 'ar' ? (d.title || t('yourRide')) : t('yourRide'))}</b><br>${esc(dayOf(d.day))}${d.time ? ' · ' + esc(timeOf(d.day, d.time)) : ''}<br><bdi>${esc(placeName(d.fromName, d.fromNameEn))}</bdi>${d.toName ? (lang() === 'ar' ? ' ← ' : ' → ') + '<bdi>' + esc(placeName(d.toName, d.toNameEn)) + '</bdi>' : ''}</div>${flightHtml(d.flight)}${delayHtml(d)}`;
     const air = d.kind === 'mission' && d.type === 'airport' && d.flight && d.flight.dir === 'arr';
     if (TEXT[shown] && shown !== 'idle') h += `<div class="c-state s-${shown}"><span class="c-emo">${TEXT[shown][1]}</span><b>${esc(shown === 'arrived' && air ? t('st_arrivedAir') : TEXT[shown][0])}</b></div>`;
     else if (d.kind === 'line') h += `<div class="c-state s-idle"><span class="c-emo">🕐</span><b>${esc(t('st_idleLine'))}</b></div>`;

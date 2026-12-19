@@ -278,6 +278,8 @@
     if (!sameDay && O.skipsOn(cur, day) && stName !== 'skip') return;
     const seq = (Number(cur.seq) || 0) + 1, now = TP.now();
     const patch = { day, st: stName, stAt: now, seq, driverId: me() };
+    // (agreed) trip / airport guests get the driver's messages in English; fixed-line customers keep Arabic
+    if (push && cur.kind === 'mission') push = ({ near: { t: 'Your driver is on the way 🚗', b: 'Open your link to follow the car live.' }, arrived: { t: 'Your driver has arrived 🚗', b: 'Your driver is waiting for you now.' }, noshow: { t: 'Your driver waited and left', b: 'If you need anything, please contact Three Pyramids Travel.' } })[stName] || push;
     if (push && cur.fcm) Object.assign(patch, { pq: { seq, t: push.t, b: push.b }, pqAt: now });
     st.track[h] = Object.assign({}, cur, patch);
     TP.fb.update('track/' + h, patch).then(() => {

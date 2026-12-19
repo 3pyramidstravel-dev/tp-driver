@@ -194,7 +194,7 @@
     const loc = l => l && isFinite(l.lat) ? { lat: l.lat, lng: l.lng } : null;
     const fl = m.flight ? { no: m.flight.no || '', dir: m.flight.dir || '', terminal: m.flight.terminal || '', airport: m.flight.airport || '', airportName: m.flight.airportName || '', other: m.flight.other || '', airline: m.flight.airline || '', sched: m.flight.sched || null, est: m.flight.est || null, status: m.flight.status || '', delayMin: Number(m.flight.delayMin) || 0 } : null;
     return { kind: 'mission', custId: c.id, name: c.name, sex: c.sex || '', lang: c.lang || 'ar', missionId: id, factoryId: m.factoryId || '', factoryName: f ? f.name : (m.client || ''), title: m.title || '',
-      type: m.type || '', day: m.day, time: m.time || '', fromName: (m.from && m.from.name) || '', toName: (m.to && m.to.name) || '', fromLoc: loc(m.from && m.from.location), toLoc: loc(m.to && m.to.location), flight: fl, updatedAt: TP.fb.ts() };
+      type: m.type || '', day: m.day, time: m.time || '', fromName: (m.from && m.from.name) || '', toName: (m.to && m.to.name) || '', fromNameEn: m.from && m.from.name && TP.placeOut ? TP.placeOut(m.from) : '', toNameEn: m.to && m.to.name && TP.placeOut ? TP.placeOut(m.to) : '', fromLoc: loc(m.from && m.from.location), toLoc: loc(m.to && m.to.location), flight: fl, updatedAt: TP.fb.ts() };
   }
   function trackOps(id, m, old, fresh) {
     const ops = [], keep = new Set();
