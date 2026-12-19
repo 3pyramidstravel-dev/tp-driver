@@ -1222,6 +1222,34 @@
     g.querySelector('#tpGateGo').href = setupLink();
   }
   setInterval(trackerGate, 4000);
+
+  // (20 Dec) notifications are required on company phones: a steps screen on every opening until they are on — never a lock
+  // ("later" shows after 8 s, once per opening); notifications off is reported to the management (once a day) so the supervisor fixes the phone
+  function notifGate() {
+    if (!('Notification' in window) || !TP.fb.user() || !me()) return;
+    let g = document.getElementById('tpNGate');
+    if (Notification.permission === 'granted') { if (g) g.remove(); return; }
+    if (document.getElementById('tpGate')) return;   // the tracker steps come first
+    violation(Notification.permission === 'denied' ? 'الإشعارات مقفولة على موبايل الكابتن' : 'الإشعارات مش متفعّلة على موبايل الكابتن');
+    if (sessionStorage.getItem('tpNGateLater') || g) return;
+    const denied = Notification.permission === 'denied';
+    g = document.createElement('div'); g.id = 'tpNGate';
+    g.style.cssText = 'position:fixed;inset:0;z-index:99998;background:#f7f1e8;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;font-family:Cairo,sans-serif;overflow:auto';
+    g.innerHTML = '<div style="font-size:56px">🔔</div><h2 style="color:#6e1a1e;margin:8px 0">لازم تفعّل الإشعارات</h2>'
+      + '<p style="font-size:17px;line-height:1.8;margin:0 0 14px">علشان يوصلك تنبيه لو التتبع وقف أثناء الرحلة، والإدارة متبلغش عنك.</p>'
+      + (denied
+        ? '<ol style="text-align:right;font-size:17px;line-height:2;margin:6px 0 18px;padding-right:22px"><li>اضغط على <b>القفل 🔒</b> جنب اللينك فوق</li><li>اختار <b>الإشعارات</b> أو <b>الأذونات</b></li><li>خليها <b>سماح</b></li><li>اضغط <b>خلصت</b> تحت</li></ol><button id="tpNGateGo" style="width:100%;max-width:420px;padding:18px;border-radius:18px;border:0;background:#6e1a1e;color:#fff;font:700 20px Cairo,sans-serif">خلصت ✓</button>'
+        : '<button id="tpNGateGo" style="width:100%;max-width:420px;padding:18px;border-radius:18px;border:0;background:#6e1a1e;color:#fff;font:700 20px Cairo,sans-serif">فعّل الإشعارات</button><p style="font-size:15px;color:#555;margin-top:10px">لما يسألك: اضغط <b>سماح</b> (Allow)</p>')
+      + '<button id="tpNGateLater" style="margin-top:16px;background:none;border:0;color:#777;font:15px Cairo,sans-serif;text-decoration:underline;visibility:hidden">بعدين (هيتبلّغ للإدارة)</button>';
+    document.body.appendChild(g);
+    setTimeout(() => { const l = g.querySelector('#tpNGateLater'); if (l) l.style.visibility = 'visible'; }, 8000);
+    g.querySelector('#tpNGateLater').onclick = () => { try { sessionStorage.setItem('tpNGateLater', '1'); } catch (e) { /* ignore */ } g.remove(); };
+    g.querySelector('#tpNGateGo').onclick = async () => {
+      if (Notification.permission === 'default') { try { await (TP.fb.pushToken ? TP.fb.pushToken(true) : Notification.requestPermission()); } catch (e) { /* asked */ } }
+      if (Notification.permission === 'granted') { g.remove(); TP.toast('تمام ✓ الإشعارات اشتغلت'); } else if (Notification.permission === 'denied') { g.remove(); notifGate(); } else TP.toast('اضغط سماح (Allow)', 'warn');
+    };
+  }
+  setInterval(notifGate, 5000);
   // during a trip, if the tracker went quiet for 3 min: one big button brings it back (a tap is what Android needs)
   let tripSince = 0, nudgeSince = 0, nudgeAlertAt = 0;
   function tripNudge() {
