@@ -1223,14 +1223,19 @@
   }
   setInterval(trackerGate, 4000);
   // during a trip, if the tracker went quiet for 3 min: one big button brings it back (a tap is what Android needs)
-  let tripSince = 0;
+  let tripSince = 0, nudgeSince = 0, nudgeAlertAt = 0;
   function tripNudge() {
     let b = document.getElementById('tpNudge');
     const hs = tripSet(), quiet = trk && trk.ok && hs.length && (!trk.live || TP.now() - trk.live > 180000);
-    if (!quiet) { if (b) b.remove(); return; }
+    if (!quiet) { if (b) b.remove(); nudgeSince = 0; return; }
     // count only from when the trip really started (captain pressed start / customer is on) — not an old ping from yesterday
-    if (!onTrip()) { tripSince = 0; } else { if (!tripSince) tripSince = TP.now();
-      if (TP.now() - Math.max(trk.live || 0, tripSince) > 600000) violation('التتبع وقف أكتر من 10 دقايق أثناء الرحلة'); }
+    // (20 Dec) the report goes out only after the captain saw the red button AND a phone alert for 7 full minutes without pressing;
+    // until then he gets an alert every 3 min. The report says why: the tracker app closed itself, or it stopped sending.
+    if (!onTrip()) { tripSince = 0; nudgeSince = 0; } else {
+      if (!tripSince) tripSince = TP.now();
+      if (!nudgeSince) nudgeSince = TP.now();
+      if (TP.now() - nudgeAlertAt > 180000) { nudgeAlertAt = TP.now(); try { navigator.vibrate && navigator.vibrate([400, 150, 400]); if (navigator.serviceWorker && 'Notification' in window && Notification.permission === 'granted') navigator.serviceWorker.ready.then(r => r.showNotification('📍 التتبع واقف', { body: 'اضغط هنا وبعدين اضغط الزرار الأحمر علشان العميل يشوف العربية', tag: 'tp-track-stop', renotify: true, requireInteraction: true, data: { url: location.href } })); } catch (e) { /* no alerts */ } }
+      if (TP.now() - Math.max(trk.live || 0, tripSince) > 600000 && TP.now() - nudgeSince > 420000) violation(trk.live === 0 ? 'برنامج التتبع اتقفل أثناء الرحلة والكابتن مداسش على زرار التشغيل 7 دقايق' : 'التتبع وقف أكتر من 10 دقايق أثناء الرحلة والكابتن مداسش على زرار التشغيل 7 دقايق'); }
     if (!b) {
       b = document.createElement('a'); b.id = 'tpNudge';
       b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:84px;z-index:9998;display:block;text-align:center;padding:16px;border-radius:16px;background:#b3261e;color:#fff;font:700 18px Cairo,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);text-decoration:none';
