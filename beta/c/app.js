@@ -404,7 +404,8 @@
     const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
     if (!me.fcm && perm !== 'unsupported' && !['done', 'cancelled'].includes(s)) h += `<div class="banner warn c-push">${TP.icon('bell')}<span class="grow">${esc(t('pushBanner'))}</span><button type="button" class="btn btn-primary btn-sm" id="pushOn">${esc(t('pushOn'))}</button></div>`;
     else if (perm === 'unsupported' && !['done', 'cancelled'].includes(s)) h += `<p class="muted small">${esc(t('pushNo'))}${/iP(hone|ad)/.test(navigator.userAgent) ? esc(t('pushIos')) : ''}.</p>`;
-    h += waTeamBtn() + opsBtn() + sosBtn(d, s) + installHtml() + '</section>';
+    const sos = sosBtn(d, s);   // emergency already opens WhatsApp to the company — no second WhatsApp button then
+    h += (sos ? '' : waTeamBtn()) + opsBtn() + sos + installHtml() + '</section>';
     // keep the typed note and the focus while the page refreshes
     const focused = document.activeElement && document.activeElement.id;
     m.innerHTML = h;
