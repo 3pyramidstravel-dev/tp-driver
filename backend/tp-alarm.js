@@ -958,7 +958,11 @@ async function customerAnswers(ctx) {
 async function customerPushes(ctx) {
   if (ctx.calls > REQ_LIMIT - RESERVE - 3) return;
   const rows = await query(ctx, 'track', ['pq', 'pqAt', 'fcm'], num('pqAt', 'GREATER_THAN', 0), 8);
+  // "السواق في الطريق إليك" can be switched off from the Control Tower (public/custmsg.nearOn === false); missing = on
+  let nearOff = false;
+  if (rows.length) { try { const cm = await getDoc(ctx, 'public/custmsg'); nearOff = !!(cm && cm.nearOn === false); } catch (e) { nearOff = false; } }
   for (const t of rows) {
+    if (nearOff && t.pq && /في الطريق/.test(String(t.pq.t || ''))) { await patch(ctx, 'track/' + t.id, { pqAt: 0 }, ['pqAt'], t._ut ? { updateTime: t._ut } : true); continue; }
     if (ctx.calls > REQ_LIMIT - RESERVE - 2) break;
     if (t.fcm && t.pq && t.pq.t && ctx.now - (t.pqAt || 0) < 3 * 3600000) {
       if (!(await push(ctx, [t.fcm], { type: 'cust', tag: 'cust-' + t.id.slice(0, 8), link: SITE + 'c/', title: t.pq.t, body: t.pq.b || '', lang: t.pq.l || '', ttl: 600 }))) break;
