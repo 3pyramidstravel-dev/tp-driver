@@ -96,7 +96,36 @@ public class TrackService extends Service implements LocationListener {
     if (last != null && now - lastSent < 2000) { last = l; return; }
     if (last != null && l.distanceTo(last) < 5 && now - lastSent < 25000) return;
     last = l;
+    speedCheck(l, now);
     io.execute(() -> send(l));
+  }
+
+  /** (20 Dec) over 120 km/h for 10 s on a trip → a report to the management (at most once every 30 min). Runs even behind Google Maps. */
+  long fastSince = 0, speedAt = 0;
+  void speedCheck(Location l, long now) {
+    double kmh = l.hasSpeed() ? l.getSpeed() * 3.6 : 0;
+    if (kmh <= 120 || hs.isEmpty()) { fastSince = 0; return; }
+    if (fastSince == 0) { fastSince = now; return; }
+    if (now - fastSince < 10000 || now - speedAt < 1800000) return;
+    speedAt = now;
+    final long v = Math.round(kmh);
+    io.execute(() -> {
+      try {
+        String tk = Store.token(this); if (tk == null) return;
+        String pid = Store.p(this).getString("pid", "");
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", java.util.Locale.US); f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+        JSONObject fields = new JSONObject()
+          .put("driverId", new JSONObject().put("stringValue", pid))
+          .put("kind", new JSONObject().put("stringValue", "other"))
+          .put("status", new JSONObject().put("stringValue", "open"))
+          .put("note", new JSONObject().put("stringValue", "🚨 سرعة زايدة: " + v + " كم/س أثناء الرحلة (الحد 120) — من برنامج التتبع"))
+          .put("lat", new JSONObject().put("doubleValue", Math.round(l.getLatitude() * 1e6) / 1e6))
+          .put("lng", new JSONObject().put("doubleValue", Math.round(l.getLongitude() * 1e6) / 1e6))
+          .put("at", new JSONObject().put("integerValue", String.valueOf(System.currentTimeMillis())))
+          .put("createdAt", new JSONObject().put("timestampValue", f.format(new java.util.Date())));
+        Store.http("POST", Store.FS + "/incidents", new JSONObject().put("fields", fields).toString(), tk);
+      } catch (Exception ignored) { }
+    });
   }
   @Override public void onStatusChanged(String p, int s, Bundle e) { }
   @Override public void onProviderEnabled(String p) { }

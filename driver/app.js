@@ -1216,7 +1216,7 @@
     let g = document.getElementById('tpGate');
     // locked again if the tracker is gone (not heard from for 36 h) or a permission was taken back
     const alive = trk && (trk.err || (trk.ok && (!trk.seen || TP.now() - trk.seen < 36 * 3600000)));
-    if (alive) { if (g) g.remove(); tripNudge(); return; }
+    if (alive) { if (g) g.remove(); tripNudge(); trkUpdate(); return; }
     if (!trk) return;
     if (tripSet().length) violation('عنده رحلة والتتبع مش متفعّل');
     if (sessionStorage.getItem('tpGateLater')) return;
@@ -1234,6 +1234,18 @@
       g.querySelector('#tpGateLater').onclick = () => { try { sessionStorage.setItem('tpGateLater', '1'); } catch (e) { /* ignore */ } g.remove(); violation('أجّل تفعيل تتبع العربية'); };
     }
     g.querySelector('#tpGateGo').href = setupLink();
+  }
+  /** (20 Dec) tracker v5 reports speeding itself — an old tracker gets a one-tap update banner until updated */
+  const TRK_MIN = 5;
+  function trkUpdate() {
+    let b = document.getElementById('tpTrkUp');
+    if (!trk || !trk.ok || !trk.ver || trk.ver >= TRK_MIN) { if (b) b.remove(); return; }
+    if (b || sessionStorage.getItem('tpTrkUpLater')) return;
+    b = document.createElement('div'); b.id = 'tpTrkUp';
+    b.style.cssText = 'position:fixed;left:12px;right:12px;top:12px;z-index:9997;padding:14px;border-radius:16px;background:#0e0e10;color:#fff;font:700 16px Cairo,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.35);text-align:center';
+    b.innerHTML = '🔄 فيه تحديث جديد لبرنامج التتبع<br><a href="' + APK + '" style="display:inline-block;margin-top:10px;padding:10px 18px;border-radius:12px;background:#c9a96e;color:#0e0e10;text-decoration:none">حدّث دلوقتي</a> <button type="button" id="tpTrkUpNo" style="margin-top:10px;background:none;border:0;color:#bbb;font:14px Cairo,sans-serif;text-decoration:underline">بعدين</button>';
+    document.body.appendChild(b);
+    b.querySelector('#tpTrkUpNo').onclick = () => { try { sessionStorage.setItem('tpTrkUpLater', '1'); } catch (e) { /* ignore */ } b.remove(); };
   }
   setInterval(trackerGate, 4000);
 
