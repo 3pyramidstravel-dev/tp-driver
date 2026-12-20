@@ -91,3 +91,11 @@ html[dir="ltr"] .c-card { text-align: left; }
 /* on a trip page the photo is shorter, so the map and status show without scrolling */
 .c-has-trip .c-hero img { max-height: 34vh; object-position: center 62%; }
 .c-ops, .c-sos, .c-wa { text-decoration: none !important; }
+
+/* (20 Dec) photo + status + map fit one phone screen; the map credit stays (licence) but small and faint */
+.c-has-trip .c-hero img { max-height: 24vh; object-position: center 64%; }
+.c-has-trip .c-hero + main { margin-top: -28px; }
+.c-has-trip .c-card { gap: 10px; padding: 16px 14px; }
+.c-has-trip .c-hello { font-size: 20px; }
+.c-has-trip .c-map { height: 300px; }
+.leaflet-control-attribution { font-size: 9px !important; opacity: .55; background: rgba(255,255,255,.6) !important; padding: 0 4px !important; }

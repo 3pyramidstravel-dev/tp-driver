@@ -199,7 +199,7 @@
       // keep the same map between screen refreshes (no flicker, no reload of the tiles)
       if (st.map && st.map.el !== el) { el.replaceWith(st.map.el); el = st.map.el; st.map.m.invalidateSize(); }
       if (!st.map) {
-        const m = L.map(el, { zoomControl: false, attributionControl: true });
+        const m = L.map(el, { zoomControl: false, attributionControl: true }); try { m.attributionControl.setPrefix(false); } catch (e) { /* old Leaflet */ }
         // Google-like street map (Esri, free, no key); if its tiles fail on a phone, switch to OpenStreetMap
         const osm = () => L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' });
         let fails = 0;
@@ -373,11 +373,11 @@
     const air = d.kind === 'mission' && d.type === 'airport' && d.flight && d.flight.dir === 'arr';
     if (TEXT[shown] && shown !== 'idle') h += `<div class="c-state s-${shown}"><span class="c-emo">${TEXT[shown][1]}</span><b>${esc(shown === 'arrived' && air ? t('st_arrivedAir') : TEXT[shown][0])}</b></div>`;
     else if (d.kind === 'line') h += `<div class="c-state s-idle"><span class="c-emo">🕐</span><b>${esc(t('st_idleLine'))}</b></div>`;
-    if (d.kind === 'mission') h += meetHtml(d);
     let lv = st.live && st.live.day === d.day ? st.live : null;
     if (st.rt && st.rt.day === d.day && (!lv || !lv.pos || st.rt.at > (lv.pos.at || 0))) lv = Object.assign({}, lv || { day: d.day }, { pos: { lat: st.rt.lat, lng: st.rt.lng, at: st.rt.at } });
     if (s === 'near') h += etaText(lv) + (lv && lv.pos && !st.mapFail ? '<div class="c-map" id="cMap"></div>' : '');
     if (['idle', 'arrived', 'picked'].includes(s) && isToday(d) && lv && lv.pos && !st.mapFail) h += `<p class="muted small" style="text-align:center">${TP.now() - lv.pos.at > 180000 ? '⏳ الإشارة ضعيفة عند الكابتن — آخر مكان وصلنا' : '🚗 العربية على الخريطة دلوقتي'} · آخر تحديث ${esc(O.hm12 ? O.hm12(new Date(lv.pos.at).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' })) : '')}</p><div class="c-map" id="cMap"></div>`;
+    if (d.kind === 'mission') h += meetHtml(d);   // (20 Dec) the map comes first, right under the photo — the meeting point after it
     if (isToday(d) && ['near', 'arrived', 'picked', 'evening'].includes(s)) h += cardHtml(d);
     // sound needs one tap on the page first (phone rule)
     if (!st.soundOk && isToday(d) && ['idle', 'near'].includes(s)) h += `<button type="button" class="btn btn-ghost btn-block c-sound" id="sOn">${esc(t('sound'))}</button>`;
