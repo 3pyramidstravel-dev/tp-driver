@@ -109,3 +109,7 @@ html[dir="ltr"] .c-card { text-align: left; }
 .c-time { font-size: 13px; color: #6b6760; white-space: nowrap; }
 .c-step.ok { color: #141416; } .c-step.ok .c-dot { color: #2e9e62; }
 .c-step.now { color: #141416; font-weight: 800; } .c-step.now .c-dot, .c-step.now .c-time { color: #9c7f4a; font-weight: 800; }
+
+/* real car photo marker */
+.c-car { width: 58px !important; height: 58px !important; display: flex; align-items: center; justify-content: center; }
+.c-car img { width: 30px; height: 58px; display: block; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); pointer-events: none; }
