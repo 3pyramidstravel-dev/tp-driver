@@ -9,6 +9,7 @@
   /* perm: one key, or any of a list. Items marked phase are shown as "coming". */
   const NAV = [
     { id: 'overview', label: 'لوحة التحكم', icon: 'home', eyebrow: 'OPERATIONS CONTROL' },
+    { id: 'live', label: 'متابعة الرحلات', icon: 'car', any: ['tracking.view', 'missions.manage', 'airport.manage'], orChair: true, eyebrow: 'LIVE TRIPS MAP' },
     { id: 'today', label: 'يوم الخطوط', icon: 'route', any: ['tracking.view', 'times.correct', 'overtime.approve', 'wake.supervise'], eyebrow: 'LIVE DAY BOARD', badge: () => S.can('overtime.approve') ? TP.D.pendingOT.length : 0 },
     { id: 'missions', label: 'المشاوير والمطار', icon: 'plane', any: ['missions.manage', 'tracking.view', 'prices.view', 'times.correct', 'airport.manage'], eyebrow: 'MISSIONS & AIRPORT' },
     { id: 'requests', label: 'طلبات المصانع والمصاريف', icon: 'file', any: ['missions.manage', 'lines.manage', 'airport.manage', 'advances.manage'], eyebrow: 'REQUESTS & EXPENSES', badge: () => TP.D.factoryRequests.length + TP.D.expensesPending.length },
