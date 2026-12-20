@@ -96,12 +96,13 @@ body { min-height: 100vh; background: linear-gradient(180deg, rgba(60,18,12,.45)
 .wake-card { display: flex; flex-direction: column; gap: 10px; }
 .wake-row { display: flex; align-items: center; gap: 12px; }
 .wake-time { font-size: 30px; font-weight: 900; color: var(--maroon-2); line-height: 1.1; }
-.wake-ov { position: fixed; inset: 0; z-index: 250; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 24px; text-align: center;
+/* (21 Dec) alerts are a card at the top — never a full screen: the app under it keeps working */
+.wake-ov { position: fixed; top: 10px; left: 10px; right: 10px; max-height: 55vh; overflow: auto; z-index: 250; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 14px; text-align: center; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,.45);
   background: radial-gradient(circle at 50% 30%, rgba(242,212,142,.35), transparent 60%), linear-gradient(180deg, #4a1214, #1e0707); color: #fff; }
-.wake-ov h1 { font-size: 34px; font-weight: 900; color: var(--gold-2); }
-.wake-ov p { font-size: 17px; font-weight: 700; color: #f3dcc0; line-height: 1.7; }
-.wake-ov .sun { font-size: 70px; animation: pulse 1.2s ease-in-out infinite; border-radius: 50%; }
-.wake-ov .big { width: min(340px, 90%); min-height: 96px; border-radius: 28px; font-size: 28px; font-weight: 900; border: 3px solid #fff3cf; color: var(--maroon-3); background: linear-gradient(180deg, #fbe3a6, var(--gold) 60%, #b07a2c); box-shadow: 0 0 0 10px rgba(212,162,76,.25), 0 20px 40px rgba(0,0,0,.4); }
+.wake-ov h1 { font-size: 20px; font-weight: 900; color: var(--gold-2); }
+.wake-ov p { font-size: 14px; font-weight: 700; color: #f3dcc0; line-height: 1.6; margin: 0; }
+.wake-ov .sun { font-size: 30px; animation: pulse 1.2s ease-in-out infinite; border-radius: 50%; }
+.wake-ov .big { width: min(340px, 94%); min-height: 54px; border-radius: 18px; font-size: 20px; font-weight: 900; border: 2px solid #fff3cf; color: var(--maroon-3); background: linear-gradient(180deg, #fbe3a6, var(--gold) 60%, #b07a2c); box-shadow: 0 6px 16px rgba(0,0,0,.35); }
 
 /* ---------- customers, trips, name sign ---------- */
 .custs { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 2px; }
