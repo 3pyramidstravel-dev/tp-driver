@@ -121,8 +121,11 @@
     const far = Math.abs(to.lat - from.lat) + Math.abs(to.lng - from.lng);
     // (20 Dec) turn the car only on a real move (GPS jitter made it face backwards); the phone's own heading wins when it is driving
     const kmh = Number(pos.kmh) || 0, hd = Number(pos.hd);
-    if ((kmh >= 8 && isFinite(hd) && pos.hd !== undefined && pos.hd !== null) || far > 0.00012) {
-      mp.deg = kmh >= 8 && isFinite(hd) && pos.hd !== undefined && pos.hd !== null ? hd : bearing(from, to);
+    const useHd = kmh >= 8 && pos.hd !== undefined && pos.hd !== null && isFinite(hd);
+    if (!mp.turnAt) mp.turnAt = from;
+    const moved = O.dist ? O.dist(mp.turnAt, to) : 0;
+    if (useHd || moved >= 25) {
+      mp.deg = useHd ? hd : bearing(mp.turnAt, to); mp.turnAt = to;
       const ic = mp.car.getElement && mp.car.getElement(), body = ic && ic.querySelector('.c-car');
       if (body) body.style.transform = 'rotate(' + mp.deg + 'deg)';
     }
@@ -221,7 +224,7 @@
         if (window.TP_TOMTOM_KEY) {
           // sharp (retina) TomTom street map + a real satellite view the viewer can switch to; live traffic on both
           const K = encodeURIComponent(window.TP_TOMTOM_KEY), hi = (window.devicePixelRatio || 1) > 1;
-          const street = L.tileLayer('https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: 512, zoomOffset: -1, maxZoom: 20, detectRetina: false, attribution: '© TomTom' }).addTo(m);
+          const street = L.tileLayer('https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: (window.devicePixelRatio || 1) > 1.5 ? 256 : 512, zoomOffset: (window.devicePixelRatio || 1) > 1.5 ? 0 : -1, maxZoom: 20, detectRetina: false, attribution: '© TomTom' }).addTo(m);
           const sat = L.layerGroup([
             L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery © Esri' }),
             L.tileLayer('https://api.tomtom.com/map/1/tile/labels/main/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: 512, zoomOffset: -1, maxZoom: 20, zIndex: 4 })
