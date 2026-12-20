@@ -18,7 +18,7 @@
         if (h && !st.rt[h] && TP.fb.rtOn) st.rt[h] = TP.fb.rtOn('pos/' + h, v => { st.pos[h] = v || null; draw(); }, () => {});
         if (m.driverId && st.people[m.driverId] === undefined) { st.people[m.driverId] = null; TP.fb.get('people/' + m.driverId).then(p => { st.people[m.driverId] = p || {}; draw(); }).catch(() => {}); }
       });
-      TP.rerender && TP.rerender();
+      draw();   // update the map and list in place (a full re-render would rebuild the map)
     }, e => { console.warn('live', e && e.code); });
   }
   function leaflet() {
@@ -73,13 +73,15 @@
         <section class="card"><div class="card-head"><h3>رحلات النهارده</h3></div><div id="liveList">${listHtml()}</div></section>`;
       leaflet().then(() => {
         const L = window.L, el = document.getElementById('liveMap'); if (!el) return;
+        if (st.map) { try { st.map.remove(); } catch (e) { /* old map */ } st.map = null; }
+        if (el._leaflet_id) return;   // this container already has the map
         st.map = L.map(el, { zoomControl: true }).setView([30.06, 31.4], 10); st.marks = {}; st.fitted = false;
         try { st.map.attributionControl.setPrefix(false); } catch (e) { /* old */ }
         const K = window.TP_TOMTOM_KEY;
         (K ? L.tileLayer('https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: 512, zoomOffset: -1, maxZoom: 20, attribution: '© TomTom' })
            : L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' })).addTo(st.map);
         draw();
-      }).catch(() => { const el = document.getElementById('liveMap'); if (el) el.innerHTML = '<p class="muted" style="padding:20px">الخريطة مش عارفة تفتح — جرّب تاني.</p>'; });
+      }).catch(e => { console.warn('live map', e); const el = document.getElementById('liveMap'); if (el) el.innerHTML = '<p class="muted" style="padding:20px">الخريطة مش عارفة تفتح — جرّب تاني.</p>'; });
       root.addEventListener('click', e => { const b = e.target.closest('[data-live]'); if (!b || !st.map) return; const mk = st.marks[b.dataset.live]; if (mk) { st.map.setView(mk.getLatLng(), 16); mk.openPopup(); } else TP.toast('العربية دي مفيش لها إشارة دلوقتي', 'warn'); });
     }
   };
