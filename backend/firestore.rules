@@ -782,7 +782,8 @@ service cloud.firestore {
       function driverTrackOk() {
         let d = request.resource.data;
         return isDriver() && d.driverId == me().personId
-          && changed().hasOnly(['day', 'st', 'stAt', 'seq', 'driverId', 'pq', 'pqAt', 'note'])
+          && changed().hasOnly(['day', 'st', 'stAt', 'seq', 'driverId', 'pq', 'pqAt', 'note', 'times'])
+          && (!('times' in changed()) || (d.times is map && d.times.size() <= 8 && d.times.keys().hasOnly(['idle', 'near', 'arrived', 'picked', 'dropped', 'evening', 'done', 'noshow'])))
           && d.st in ['idle', 'near', 'arrived', 'picked', 'dropped', 'evening', 'done', 'noshow']
           && d.seq is int && d.stAt is int
           && (!('pq' in changed()) || (d.pq is map && d.pq.keys().hasOnly(['seq', 't', 'b']) && d.pq.t is string && d.pq.t.size() <= 120
