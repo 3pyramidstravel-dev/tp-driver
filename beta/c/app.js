@@ -148,6 +148,17 @@
     // (20 Dec) keep the car in the middle all the time — the viewer never has to look for it
     try { mp.m.panTo([cur.lat, cur.lng], { animate: true, duration: 0.8 }); } catch (e) { /* map gone */ }
   }
+  // (20 Dec) management only: tap the car → speed, time on the road, last update (guests never see this).
+  // The viewer counts as management when this browser is signed in to the Control Tower as active staff.
+  TP.fb.load && TP.fb.configured && TP.fb.configured() && TP.fb.load().then(() => TP.fb.onAuth && TP.fb.onAuth(u => { st.staff = false; if (u && !u.isAnonymous) TP.fb.get('devices/' + u.uid).then(dv => { st.staff = !!(dv && dv.kind === 'staff' && dv.active === true); }).catch(() => {}); })).catch(() => {});
+  function staffInfo() {
+    if (!st.staff || !st.doc) return '';
+    const d = st.doc, tm = d.times || {}, p = (st.rt && st.rt.day === d.day && st.rt) || (st.live && st.live.pos) || null;
+    const kmh = p && isFinite(Number(p.kmh)) ? Math.round(Number(p.kmh)) : null, since = tm.near || d.stAt || 0;
+    const mins = since ? Math.max(0, Math.round((TP.now() - since) / 60000)) : null, ago = p && p.at ? Math.max(0, Math.round((TP.now() - p.at) / 1000)) : null;
+    const rows = [['الكابتن', (st.card && st.card.name) || '—'], ['السرعة', kmh === null ? '—' : kmh + ' كم/س' + (kmh > 120 ? ' ⚠️' : '')], ['الحالة', kmh !== null && kmh >= 5 ? 'متحركة' : 'واقفة'], ['مدة الرحلة', mins === null ? '—' : (mins >= 60 ? Math.floor(mins / 60) + ' س ' : '') + (mins % 60) + ' د'], ['آخر تحديث', ago === null ? '—' : ago < 60 ? 'من ' + ago + ' ث' : 'من ' + Math.round(ago / 60) + ' د']];
+    return `<div dir="rtl" style="font:600 13px Cairo,sans-serif;line-height:1.9;min-width:170px"><b style="color:#9c7f4a">للإدارة فقط</b>${rows.map(r => `<div style="display:flex;justify-content:space-between;gap:12px"><span style="color:#6b6760">${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('')}</div>`;
+  }
   // (20 Dec) even when the car stands still or the viewer dragged the map 20 s ago, bring the car back into view
   setInterval(() => { const mp = st.map; if (!mp || !mp.m || !mp.at || (mp.userAt && Date.now() - mp.userAt < 20000)) return; try { const b = mp.m.getBounds && mp.m.getBounds(); if (!b || !b.pad || !b.pad(-0.2).contains([mp.at.lat, mp.at.lng])) mp.m.panTo([mp.at.lat, mp.at.lng], { animate: true, duration: 0.8 }); } catch (e) { /* map gone */ } }, 5000);
   /* ---------- Google Maps with live traffic (when a key is set); same car, glide and follow as the free map ---------- */
@@ -235,6 +246,7 @@
           void hi;
         }
         const car = L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: 'c-mk', html: CAR_SVG, iconSize: [44, 44], iconAnchor: [22, 22] }), keyboard: false, zIndexOffset: 1000 }).addTo(m);
+        car.on('click', () => { const h = staffInfo(); if (h) car.bindPopup(h, { className: 'c-staffpop', closeButton: true, autoPan: false }).openPopup(); });
         const me = target ? L.marker([target.lat, target.lng], { icon: L.divIcon({ className: 'c-mk', html: PIN_SVG, iconSize: [34, 44], iconAnchor: [17, 42] }), keyboard: false }).addTo(m) : null;
         const line = target ? L.polyline([[pos.lat, pos.lng], [target.lat, target.lng]], { color: '#7a1f22', weight: 3, opacity: .55, dashArray: '2 8', lineCap: 'round' }).addTo(m) : null;
         const road = target ? { under: L.polyline([], { color: '#fff', weight: 9, opacity: .9, lineCap: 'round', lineJoin: 'round' }).addTo(m), over: L.polyline([], { color: '#1f2a37', weight: 5, opacity: .9, lineCap: 'round', lineJoin: 'round' }).addTo(m), at: 0 } : null;
