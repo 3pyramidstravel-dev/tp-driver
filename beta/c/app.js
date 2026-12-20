@@ -13,7 +13,9 @@
 (function (TP) {
   'use strict';
   const { esc } = TP, O = TP.ops, FL = TP.flight, I = TP.i18n;
-  TP.fb.noAuth = true;
+  // the guest page never signs in; only a browser already signed in to the Control Tower loads sign-in (management-only car details)
+  let signedHere = false; try { signedHere = Object.keys(localStorage).some(k => k.indexOf('firebase:authUser:') === 0); } catch (e) { /* private mode */ }
+  TP.fb.noAuth = !signedHere;
 
   const KEY = 'tp-c-token';
   let token = decodeURIComponent((location.hash || '').slice(1)).replace(/[^A-Za-z0-9]/g, '');
