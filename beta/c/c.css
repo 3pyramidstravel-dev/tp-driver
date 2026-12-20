@@ -99,3 +99,13 @@ html[dir="ltr"] .c-card { text-align: left; }
 .c-has-trip .c-hello { font-size: 20px; }
 .c-has-trip .c-map { height: 300px; }
 .leaflet-control-attribution { font-size: 9px !important; opacity: .55; background: rgba(255,255,255,.6) !important; padding: 0 4px !important; }
+
+/* trip steps with times */
+.c-steps { list-style: none; margin: 0; padding: 12px 14px; border-radius: 16px; background: #fff; border: 1px solid var(--line); }
+.c-step { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 15px; color: #8a857c; }
+.c-step + .c-step { border-top: 1px solid rgba(201,169,110,.18); }
+.c-dot { width: 22px; text-align: center; font-weight: 800; }
+.c-txt { flex: 1; }
+.c-time { font-size: 13px; color: #6b6760; white-space: nowrap; }
+.c-step.ok { color: #141416; } .c-step.ok .c-dot { color: #2e9e62; }
+.c-step.now { color: #141416; font-weight: 800; } .c-step.now .c-dot, .c-step.now .c-time { color: #9c7f4a; font-weight: 800; }

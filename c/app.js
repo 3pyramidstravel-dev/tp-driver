@@ -312,6 +312,26 @@
   /* ---------- screen ---------- */
   const EMO = { near: '🚗', arrived: '✅', picked: '🛣️', dropped: '🏁', evening: '🚗', done: '🌟', skip: '📝', noshow: '⌛', cancelled: '✖' };
   const TEXT = new Proxy({}, { get: (o, k) => EMO[k] ? [t('st_' + k), EMO[k]] : undefined });
+  /** (20 Dec) every step of the trip with its time, ✓ when done; on the road: the time it arrives (from the car's place and speed) */
+  function stepsHtml(d, s, lv) {
+    if (d.kind !== 'mission' || !isToday(d) || ['cancelled', 'noshow'].includes(s)) return '';
+    const ar = lang() === 'ar', tm = d.times || {}, ORDER = ['idle', 'near', 'arrived', 'picked', 'dropped', 'done'], at = ORDER.indexOf(s === 'evening' ? 'dropped' : s);
+    const hhmm = ms => ms ? (ar ? TP.fmtTime ? TP.fmtTime(ms) : I.fmtTime('en', ms) : I.fmtTime(lang(), ms)) : '';
+    const f = d.flight, air = d.type === 'airport' && f && f.dir === 'arr', landAt = f && FL.when(f), landed = air && landAt && (/(arriv|land)/i.test(f.status || '') || TP.now() >= landAt);
+    const L = ar ? { conf: 'السواق اتأكد', land: 'الطيارة نزلت', lands: 'الطيارة هتنزل', near: 'السواق في الطريق ليك', wait: air ? 'السواق مستنيك باليافطة باسمك' : 'السواق وصل ومستنيك', pick: 'ركبت العربية', way: 'في الطريق', arr: 'هتوصل', done: 'وصلت بالسلامة' }
+      : { conf: 'Driver confirmed', land: 'Flight landed', lands: 'Flight lands', near: 'Driver on the way to you', wait: air ? 'Driver waiting with your name sign' : 'Driver has arrived', pick: 'Picked up', way: 'On the way' + (d.toName ? ' to your destination' : ''), arr: 'Arriving', done: 'Arrived safely' };
+    let eta = '';
+    if (s === 'picked' && lv && lv.pos && d.toLoc && O.etaMin) { const m = O.etaMin(lv.pos, d.toLoc, { speedKmh: lv.pos.kmh }); if (m !== null) eta = hhmm(TP.now() + m * 60000); }
+    const rows = [];
+    if (d.driverId) rows.push(['ok', L.conf, '']);
+    if (air && landAt) rows.push([landed ? 'ok' : 'next', landed ? L.land : L.lands, hhmm(landAt)]);
+    rows.push([at > 1 ? 'ok' : at === 1 ? 'now' : 'next', L.near, hhmm(tm.near)]);
+    rows.push([at > 2 ? 'ok' : at === 2 ? 'now' : 'next', L.wait, hhmm(tm.arrived)]);
+    rows.push([at > 3 ? 'ok' : 'next', L.pick, hhmm(tm.picked)]);
+    rows.push([at === 3 ? 'now' : at > 3 ? 'ok' : 'next', L.way, at === 3 && eta ? L.arr + ' ' + eta : '']);
+    rows.push([at >= 4 ? 'ok' : 'next', L.done, hhmm(tm.dropped || tm.done)]);
+    return `<ol class="c-steps">${rows.map(([k, txt, time]) => `<li class="c-step ${k}"><span class="c-dot">${k === 'ok' ? '✓' : k === 'now' ? '●' : '○'}</span><span class="c-txt">${esc(txt)}</span><span class="c-time">${esc(time)}</span></li>`).join('')}</ol>`;
+  }
   function etaText(lv) {
     if (!lv || !lv.eta) return '';
     const min = Math.max(0, Math.ceil((lv.eta - TP.now()) / 60000));
@@ -384,6 +404,7 @@
     if (st.rt && st.rt.day === d.day && (!lv || !lv.pos || st.rt.at > (lv.pos.at || 0))) lv = Object.assign({}, lv || { day: d.day }, { pos: { lat: st.rt.lat, lng: st.rt.lng, at: st.rt.at } });
     if (s === 'near') h += etaText(lv) + (lv && lv.pos && !st.mapFail ? '<div class="c-map" id="cMap"></div>' : '');
     if (['idle', 'arrived', 'picked'].includes(s) && isToday(d) && lv && lv.pos && !st.mapFail) h += `<p class="muted small" style="text-align:center">${lang() === 'ar' ? (TP.now() - lv.pos.at > 180000 ? '⏳ الإشارة ضعيفة عند الكابتن — آخر مكان وصلنا' : '🚗 العربية على الخريطة دلوقتي') + ' · آخر تحديث ' + esc(O.hm12 ? O.hm12(new Date(lv.pos.at).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' })) : '') : (TP.now() - lv.pos.at > 180000 ? '⏳ Weak signal — last known position' : '🚗 Your car on the map now') + ' · updated ' + esc(I.fmtTime(lang(), lv.pos.at))}</p><div class="c-map" id="cMap"></div>`;
+    h += stepsHtml(d, s, lv);
     if (d.kind === 'mission') h += meetHtml(d);   // (20 Dec) the map comes first, right under the photo — the meeting point after it
     if (isToday(d) && ['near', 'arrived', 'picked', 'evening'].includes(s)) h += cardHtml(d);
     // sound needs one tap on the page first (phone rule)
