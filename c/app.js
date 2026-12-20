@@ -119,8 +119,10 @@
   function moveCar(pos) {
     const mp = st.map, from = mp.at, to = { lat: pos.lat, lng: pos.lng };
     const far = Math.abs(to.lat - from.lat) + Math.abs(to.lng - from.lng);
-    if (far > 0.00003) {
-      mp.deg = bearing(from, to);
+    // (20 Dec) turn the car only on a real move (GPS jitter made it face backwards); the phone's own heading wins when it is driving
+    const kmh = Number(pos.kmh) || 0, hd = Number(pos.hd);
+    if ((kmh >= 8 && isFinite(hd) && pos.hd !== undefined && pos.hd !== null) || far > 0.00012) {
+      mp.deg = kmh >= 8 && isFinite(hd) && pos.hd !== undefined && pos.hd !== null ? hd : bearing(from, to);
       const ic = mp.car.getElement && mp.car.getElement(), body = ic && ic.querySelector('.c-car');
       if (body) body.style.transform = 'rotate(' + mp.deg + 'deg)';
     }
@@ -139,9 +141,11 @@
   /** the camera follows the car like Uber; if the viewer moves the map himself, it waits 20 s, then follows again */
   function follow(mp, cur) {
     if (!mp || !mp.m || (mp.userAt && Date.now() - mp.userAt < 20000)) return;
-    const b = mp.m.getBounds().pad(-0.25);
-    if (!b.contains([cur.lat, cur.lng])) mp.m.panTo([cur.lat, cur.lng], { animate: true, duration: 0.8 });
+    // (20 Dec) keep the car in the middle all the time — the viewer never has to look for it
+    try { mp.m.panTo([cur.lat, cur.lng], { animate: true, duration: 0.8 }); } catch (e) { /* map gone */ }
   }
+  // (20 Dec) even when the car stands still or the viewer dragged the map 20 s ago, bring the car back into view
+  setInterval(() => { const mp = st.map; if (!mp || !mp.m || !mp.at || (mp.userAt && Date.now() - mp.userAt < 20000)) return; try { const b = mp.m.getBounds && mp.m.getBounds(); if (!b || !b.pad || !b.pad(-0.2).contains([mp.at.lat, mp.at.lng])) mp.m.panTo([mp.at.lat, mp.at.lng], { animate: true, duration: 0.8 }); } catch (e) { /* map gone */ } }, 5000);
   /* ---------- Google Maps with live traffic (when a key is set); same car, glide and follow as the free map ---------- */
   let gLoad = null;
   function loadGoogle() {
@@ -378,7 +382,7 @@
       document.documentElement.lang = 'en'; document.documentElement.dir = 'ltr'; document.title = 'Vehicle Tracking — Three Pyramids Travel';
       { const f = TP.$('#cFoot'); if (f) f.textContent = 'Three Pyramids Travel · Premium Chauffeur & Executive Travel'; }
       let lv0 = st.live && st.live.day === d.day ? st.live : null;
-      if (st.rt && st.rt.day === d.day && (!lv0 || !lv0.pos || st.rt.at > (lv0.pos.at || 0))) lv0 = Object.assign({}, lv0 || { day: d.day }, { pos: { lat: st.rt.lat, lng: st.rt.lng, at: st.rt.at } });
+      if (st.rt && st.rt.day === d.day && (!lv0 || !lv0.pos || st.rt.at > (lv0.pos.at || 0))) lv0 = Object.assign({}, lv0 || { day: d.day }, { pos: { lat: st.rt.lat, lng: st.rt.lng, at: st.rt.at, hd: st.rt.hd, kmh: st.rt.kmh } });
       const ST = { idle: ['🕒', 'Trip scheduled'], near: ['🚗', 'The car is on its way'], arrived: ['📍', 'The car has arrived'], picked: ['🛣️', 'On the road'], dropped: ['✅', 'Arrived safely'], done: ['✅', 'Trip completed'], evening: ['✅', 'Arrived safely'], cancelled: ['—', 'Trip cancelled'], noshow: ['—', 'Trip closed'] }[s] || ['🚗', 'Trip'];
       const live = ['idle', 'near', 'arrived', 'picked'].includes(s) && isToday(d) && lv0 && lv0.pos;
       const ago = live ? Math.max(0, Math.round((TP.now() - lv0.pos.at) / 60000)) : 0;
@@ -403,7 +407,7 @@
     if (TEXT[shown] && shown !== 'idle') h += `<div class="c-state s-${shown}"><span class="c-emo">${TEXT[shown][1]}</span><b>${esc(shown === 'arrived' && air ? t('st_arrivedAir') : TEXT[shown][0])}</b></div>`;
     else if (d.kind === 'line') h += `<div class="c-state s-idle"><span class="c-emo">🕐</span><b>${esc(t('st_idleLine'))}</b></div>`;
     let lv = st.live && st.live.day === d.day ? st.live : null;
-    if (st.rt && st.rt.day === d.day && (!lv || !lv.pos || st.rt.at > (lv.pos.at || 0))) lv = Object.assign({}, lv || { day: d.day }, { pos: { lat: st.rt.lat, lng: st.rt.lng, at: st.rt.at } });
+    if (st.rt && st.rt.day === d.day && (!lv || !lv.pos || st.rt.at > (lv.pos.at || 0))) lv = Object.assign({}, lv || { day: d.day }, { pos: { lat: st.rt.lat, lng: st.rt.lng, at: st.rt.at, hd: st.rt.hd, kmh: st.rt.kmh } });
     if (s === 'near') h += etaText(lv) + (lv && lv.pos && !st.mapFail ? '<div class="c-map" id="cMap"></div>' : '');
     if (['idle', 'arrived', 'picked'].includes(s) && isToday(d) && lv && lv.pos && !st.mapFail) h += `<p class="muted small" style="text-align:center">${lang() === 'ar' ? (TP.now() - lv.pos.at > 180000 ? '⏳ الإشارة ضعيفة عند الكابتن — آخر مكان وصلنا' : '🚗 العربية على الخريطة دلوقتي') + ' · آخر تحديث ' + esc(O.hm12 ? O.hm12(new Date(lv.pos.at).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' })) : '') : (TP.now() - lv.pos.at > 180000 ? '⏳ Weak signal — last known position' : '🚗 Your car on the map now') + ' · updated ' + esc(I.fmtTime(lang(), lv.pos.at))}</p><div class="c-map" id="cMap"></div>`;
     h += stepsHtml(d, s, lv);
