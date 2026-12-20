@@ -25,7 +25,13 @@
   // (agreed) guests on trips / airport work read English even when Arabic was left on the trip; fixed lines stay Arabic
   // (agreed) trips / airport work: no Arabic at all for the guest — even an Arabic choice saved on this phone reads English
   const lang = () => { const d = st.doc, l = I.ok(st.lang) ? st.lang : (d && I.ok(d.lang) ? d.lang : 'ar'); return d && d.kind === 'mission' && l === 'ar' ? 'en' : l; };
-  const placeName = (ar, en) => lang() === 'ar' ? (ar || '') : ((en && !/[\u0600-\u06FF]/.test(en) ? en : '') || (TP.placeEn && TP.placeEn(ar)) || ar || '');
+  function routeHtml(d) {
+    const a = placeName(d.fromName, d.fromNameEn), b = d.toName ? placeName(d.toName, d.toNameEn) : '';
+    if (lang() === 'ar') return `<bdi>${esc(a)}</bdi>${b ? ' ← <bdi>' + esc(b) + '</bdi>' : ''}`;
+    if (a && b) return `<bdi>${esc(a)}</bdi> → <bdi>${esc(b)}</bdi>`;
+    return a ? 'From ' + esc(a) : b ? 'To ' + esc(b) : '';
+  }
+  const placeName = (ar, en) => lang() === 'ar' ? (ar || '') : ((en && !/[\u0600-\u06FF]/.test(en) ? en : '') || (TP.placeEn && TP.placeEn(String(ar || '').replace(/[٠-٩]/g, x => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)))) || '');
   const t = (k, v) => I.t(lang(), k, v);
   // new wording saved in "تعديل التطبيق" shows at once
   window.addEventListener('tp-texts', () => { try { render(); } catch (e) { /* next update redraws */ } });
@@ -370,14 +376,14 @@
     const name = I.honor(lang(), d.name, d.sex);
     let h = `<section class="glass card c-card">${langPick()}<div class="c-hello">${esc(t('hello', { n: name }))}</div>`;
     if (d.kind === 'line') h += `<div class="c-sub">${esc(d.lineName || '')}${d.factoryName ? ' — ' + esc(d.factoryName) : ''}<br>نقطتك: <b>${esc(d.pointName || '')}</b>${d.morningTime ? ` · العربية بتبدأ الساعة ${esc(O.hm12(d.morningTime))}` : ''}</div>`;
-    else h += `<div class="c-sub"><b>${esc(lang() === 'ar' ? (d.title || t('yourRide')) : t('yourRide'))}</b><br>${esc(dayOf(d.day))}${d.time ? ' · ' + esc(timeOf(d.day, d.time)) : ''}<br><bdi>${esc(placeName(d.fromName, d.fromNameEn))}</bdi>${d.toName ? (lang() === 'ar' ? ' ← ' : ' → ') + '<bdi>' + esc(placeName(d.toName, d.toNameEn)) + '</bdi>' : ''}</div>${flightHtml(d.flight)}${delayHtml(d)}`;
+    else h += `<div class="c-sub"><b>${esc(lang() === 'ar' ? (d.title || t('yourRide')) : t('yourRide'))}</b><br>${esc(dayOf(d.day))}${d.time ? ' · ' + esc(timeOf(d.day, d.time)) : ''}<br>${routeHtml(d)}</div>${flightHtml(d.flight)}${delayHtml(d)}`;
     const air = d.kind === 'mission' && d.type === 'airport' && d.flight && d.flight.dir === 'arr';
     if (TEXT[shown] && shown !== 'idle') h += `<div class="c-state s-${shown}"><span class="c-emo">${TEXT[shown][1]}</span><b>${esc(shown === 'arrived' && air ? t('st_arrivedAir') : TEXT[shown][0])}</b></div>`;
     else if (d.kind === 'line') h += `<div class="c-state s-idle"><span class="c-emo">🕐</span><b>${esc(t('st_idleLine'))}</b></div>`;
     let lv = st.live && st.live.day === d.day ? st.live : null;
     if (st.rt && st.rt.day === d.day && (!lv || !lv.pos || st.rt.at > (lv.pos.at || 0))) lv = Object.assign({}, lv || { day: d.day }, { pos: { lat: st.rt.lat, lng: st.rt.lng, at: st.rt.at } });
     if (s === 'near') h += etaText(lv) + (lv && lv.pos && !st.mapFail ? '<div class="c-map" id="cMap"></div>' : '');
-    if (['idle', 'arrived', 'picked'].includes(s) && isToday(d) && lv && lv.pos && !st.mapFail) h += `<p class="muted small" style="text-align:center">${TP.now() - lv.pos.at > 180000 ? '⏳ الإشارة ضعيفة عند الكابتن — آخر مكان وصلنا' : '🚗 العربية على الخريطة دلوقتي'} · آخر تحديث ${esc(O.hm12 ? O.hm12(new Date(lv.pos.at).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' })) : '')}</p><div class="c-map" id="cMap"></div>`;
+    if (['idle', 'arrived', 'picked'].includes(s) && isToday(d) && lv && lv.pos && !st.mapFail) h += `<p class="muted small" style="text-align:center">${lang() === 'ar' ? (TP.now() - lv.pos.at > 180000 ? '⏳ الإشارة ضعيفة عند الكابتن — آخر مكان وصلنا' : '🚗 العربية على الخريطة دلوقتي') + ' · آخر تحديث ' + esc(O.hm12 ? O.hm12(new Date(lv.pos.at).toLocaleTimeString('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit' })) : '') : (TP.now() - lv.pos.at > 180000 ? '⏳ Weak signal — last known position' : '🚗 Your car on the map now') + ' · updated ' + esc(I.fmtTime(lang(), lv.pos.at))}</p><div class="c-map" id="cMap"></div>`;
     if (d.kind === 'mission') h += meetHtml(d);   // (20 Dec) the map comes first, right under the photo — the meeting point after it
     if (isToday(d) && ['near', 'arrived', 'picked', 'evening'].includes(s)) h += cardHtml(d);
     // sound needs one tap on the page first (phone rule)
