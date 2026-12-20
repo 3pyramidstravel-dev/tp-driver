@@ -23,7 +23,8 @@
     popKey: '', map: null, mapFail: false, busy: false, soundOk: false, sign: null, meet: null, meetPhoto: {}, lang: TP.store.get('tp-c-lang-' + token, '') };
   /* ---------- the guest's language: chosen by the staff for this trip, or by him on the page ---------- */
   // (agreed) guests on trips / airport work read English even when Arabic was left on the trip; fixed lines stay Arabic
-  const lang = () => { if (I.ok(st.lang)) return st.lang; const d = st.doc, l = d && I.ok(d.lang) ? d.lang : 'ar'; return d && d.kind === 'mission' && l === 'ar' ? 'en' : l; };
+  // (agreed) trips / airport work: no Arabic at all for the guest — even an Arabic choice saved on this phone reads English
+  const lang = () => { const d = st.doc, l = I.ok(st.lang) ? st.lang : (d && I.ok(d.lang) ? d.lang : 'ar'); return d && d.kind === 'mission' && l === 'ar' ? 'en' : l; };
   const placeName = (ar, en) => lang() === 'ar' ? (ar || '') : ((en && !/[\u0600-\u06FF]/.test(en) ? en : '') || (TP.placeEn && TP.placeEn(ar)) || ar || '');
   const t = (k, v) => I.t(lang(), k, v);
   // new wording saved in "تعديل التطبيق" shows at once
@@ -471,7 +472,7 @@
     return wa ? `<a class="btn btn-danger btn-block c-sos" id="sosWa" href="${esc(wa)}" target="_blank" rel="noopener">${esc(t('emergency'))}</a>` : '';
   }
   function langPick() {
-    return `<label class="c-lang">${TP.icon('grid', 15)}<select id="lSel" aria-label="${esc(t('lang'))}">${I.LANGS.map(l => `<option value="${l.id}" ${l.id === lang() ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>`;
+    return `<label class="c-lang">${TP.icon('grid', 15)}<select id="lSel" aria-label="${esc(t('lang'))}">${I.LANGS.filter(l => !(st.doc && st.doc.kind === 'mission' && l.id === 'ar')).map(l => `<option value="${l.id}" ${l.id === lang() ? 'selected' : ''}>${esc(l.name)}</option>`).join('')}</select></label>`;
   }
   /** "العربية وصلت وجاهزة" — over everything, with sound, until "تمام". */
   function popup(d, s) {
