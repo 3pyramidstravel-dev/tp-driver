@@ -313,12 +313,13 @@
   const EMO = { near: '🚗', arrived: '✅', picked: '🛣️', dropped: '🏁', evening: '🚗', done: '🌟', skip: '📝', noshow: '⌛', cancelled: '✖' };
   const TEXT = new Proxy({}, { get: (o, k) => EMO[k] ? [t('st_' + k), EMO[k]] : undefined });
   /** (20 Dec) every step of the trip with its time, ✓ when done; on the road: the time it arrives (from the car's place and speed) */
-  function stepsHtml(d, s, lv) {
+  function stepsHtml(d, s, lv, view) {
     if (d.kind !== 'mission' || !isToday(d) || ['cancelled', 'noshow'].includes(s)) return '';
     const ar = lang() === 'ar', tm = d.times || {}, ORDER = ['idle', 'near', 'arrived', 'picked', 'dropped', 'done'], at = ORDER.indexOf(s === 'evening' ? 'dropped' : s);
     const hhmm = ms => ms ? (ar ? TP.fmtTime ? TP.fmtTime(ms) : I.fmtTime('en', ms) : I.fmtTime(lang(), ms)) : '';
     const f = d.flight, air = d.type === 'airport' && f && f.dir === 'arr', landAt = f && FL.when(f), landed = air && landAt && (/(arriv|land)/i.test(f.status || '') || TP.now() >= landAt);
     const L = ar ? { conf: 'السواق اتأكد', land: 'الطيارة نزلت', lands: 'الطيارة هتنزل', near: 'السواق في الطريق ليك', wait: air ? 'السواق مستنيك باليافطة باسمك' : 'السواق وصل ومستنيك', pick: 'ركبت العربية', way: 'في الطريق', arr: 'هتوصل', done: 'وصلت بالسلامة' }
+      : view ? { conf: 'Driver confirmed', land: 'Flight landed', lands: 'Flight lands', near: 'Driver on the way to the guest', wait: air ? "Driver waiting with the guest's name sign" : 'Driver has arrived', pick: 'Guest picked up', way: 'On the way' + (d.toName ? ' to the destination' : ''), arr: 'Arriving', done: 'Arrived safely' }
       : { conf: 'Driver confirmed', land: 'Flight landed', lands: 'Flight lands', near: 'Driver on the way to you', wait: air ? 'Driver waiting with your name sign' : 'Driver has arrived', pick: 'Picked up', way: 'On the way' + (d.toName ? ' to your destination' : ''), arr: 'Arriving', done: 'Arrived safely' };
     let eta = '';
     if (s === 'picked' && lv && lv.pos && d.toLoc && O.etaMin) { const m = O.etaMin(lv.pos, d.toLoc, { speedKmh: lv.pos.kmh }); if (m !== null) eta = hhmm(TP.now() + m * 60000); }
@@ -385,6 +386,7 @@
       v += `<div class="c-state c-${esc(s)}"><span class="c-ico">${ST[0]}</span><span>${esc(ST[1])}</span></div>`;
       if (live && !st.mapFail) v += `<p class="muted small" style="text-align:center">${ago >= 3 ? '⏳ Weak signal — last known position' : '● Live'} · updated ${ago < 1 ? 'just now' : ago + ' min ago'}${TP.cairoTemp && TP.cairoTemp() ? ' · Cairo ' + esc(TP.cairoTemp()) : ''}</p><div class="c-map" id="cMap"></div>`;
       else if (['idle'].includes(s)) v += '<p class="muted" style="text-align:center">The car will appear here once the captain starts the trip.</p>';
+      v += stepsHtml(d, s, lv0, true);   // (20 Dec) the same trip steps for whoever follows the car
       v += '</section>';
       m.innerHTML = v;
       if (live) drawMap(d, lv0.pos, s);
