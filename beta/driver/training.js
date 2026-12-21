@@ -247,7 +247,20 @@
     if (S2.state === 'fail') return `<div class="small" style="margin-top:8px;color:#c83c3c">${esc(S2.msg)}</div>`;
     return '';
   }
-  function startSay(k) {
+  /** (21 Dec) ask Android for the mic first — this shows the "Allow" box; then Karim listens */
+  async function micOk() {
+    try {
+      if (navigator.permissions && navigator.permissions.query) { const q = await navigator.permissions.query({ name: 'microphone' }).catch(() => null); if (q && q.state === 'granted') return 'ok'; if (q && q.state === 'denied') return 'blocked'; }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'ok';
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); return 'ok';
+    } catch (e) { return e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'blocked' : 'nomic'; }
+  }
+  const MIC_STEPS = 'المايك مقفول للتطبيق. افتحه كده: ١) اضغط على القفل 🔒 جنب اللينك فوق (أو ⋮ ← معلومات الموقع) ٢) الأذونات ← الميكروفون ٣) اختار «سماح» ٤) ارجع واضغط Say it to Karim تاني. مفيش حاجة اتحسبت.';
+  const SPEECH_STEPS = 'خدمة سماع الصوت مقفولة في الموبايل. افتح الإعدادات ← التطبيقات ← Google ← فعّله، وافتح تطبيق السائق من Chrome وجرّب تاني. مفيش حاجة اتحسبت.';
+  async function startSay(k) {
+    const m = SR ? await micOk() : 'ok';
+    if (m === 'blocked') { ui.say = { k, state: 'fail', msg: MIC_STEPS }; draw(); return; }
+    if (m === 'nomic') { ui.say = { k, state: 'fail', msg: 'المايك مش شغال في الموبايل ده — جرّب تقفل أي تطبيق تاني بيستخدم المايك (مكالمة / واتساب) وجرّب تاني. مفيش حاجة اتحسبت.' }; draw(); return; }
     if (!SR) { ui.say = { k, state: 'fail', msg: 'الموبايل ده مش بيسمع صوت — جرّب من Chrome، ومفيش حاجة اتحسبت.' }; draw(); return; }
     if (!navigator.onLine) { ui.say = { k, state: 'fail', msg: 'مفيش نت — اتأكد من النت وجرّب تاني. مفيش حاجة اتحسبت.' }; draw(); return; }
     try { if (rec) rec.abort(); } catch (e) { /* old one */ }
@@ -257,7 +270,7 @@
     rec.onresult = e => { const all = []; for (let i = 0; i < e.results.length; i++) all.push(e.results[i][0].transcript); heard = all.join(' '); };
     rec.onerror = e => {
       ended = true; const c = e && e.error;
-      ui.say = { k, state: 'fail', msg: c === 'not-allowed' || c === 'service-not-allowed' || c === 'audio-capture' ? 'المايك مقفول — اسمح للتطبيق يستخدم المايك وجرّب تاني. مفيش حاجة اتحسبت.' : c === 'network' ? 'مفيش نت — جرّب تاني. مفيش حاجة اتحسبت.' : c === 'no-speech' ? 'مسمعتش حاجة — اضغط تاني وقول الجملة بصوت واضح.' : 'حصلت مشكلة — جرّب تاني. مفيش حاجة اتحسبت.' };
+      ui.say = { k, state: 'fail', msg: c === 'service-not-allowed' ? SPEECH_STEPS : c === 'not-allowed' || c === 'audio-capture' ? MIC_STEPS : c === 'network' ? 'النت ضعيف — جرّب تاني. مفيش حاجة اتحسبت.' : 'مسمعتش حاجة — اضغط تاني وقول الجملة بصوت واضح.' };
       draw();
     };
     rec.onend = () => {
