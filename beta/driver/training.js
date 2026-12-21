@@ -244,6 +244,7 @@
     if (S2.state === 'wrong') return `<div class="glass card" style="margin-top:10px;border:1px solid #c83c3c">
       <div class="small">كريم سمع: <span style="direction:ltr;display:inline-block">${esc(S2.heard || '—')}</span></div>
       <div class="small" style="margin-top:4px">الصح: <b style="direction:ltr;display:inline-block">${esc(PHRASES[k][0])}</b> — اسمعها وجرّب تاني 💪</div></div>`;
+    if (S2.state === 'native') return `<div class="glass card" style="margin-top:10px;text-align:center">🎙️ <b>قول الجملة بالإنجليزي في الشاشة اللي فتحت…</b><div class="small muted" style="margin-top:4px">كريم بيسمعك</div></div>`;
     if (S2.state === 'fail') return `<div class="small" style="margin-top:8px;color:#c83c3c">${esc(S2.msg)}</div>`;
     return '';
   }
@@ -257,7 +258,26 @@
   }
   const MIC_STEPS = 'المايك مقفول للتطبيق. افتحه كده: ١) اضغط على القفل 🔒 جنب اللينك فوق (أو ⋮ ← معلومات الموقع) ٢) الأذونات ← الميكروفون ٣) اختار «سماح» ٤) ارجع واضغط Say it to Karim تاني. مفيش حاجة اتحسبت.';
   const SPEECH_STEPS = 'خدمة سماع الصوت مقفولة في الموبايل. افتح الإعدادات ← التطبيقات ← Google ← فعّله، وافتح تطبيق السائق من Chrome وجرّب تاني. مفيش حاجة اتحسبت.';
+  // (21 Dec) company phones: the tracker app (v6+) opens Android's own speech box — it has the mic, no browser permission needed
+  let natPend = null;
+  window.addEventListener('tp-trk', () => {
+    const t = window.TP_TRK, sy = t && t.say; if (!natPend || !sy || !(sy.at > natPend.at) || String(sy.k) !== String(natPend.k)) return;
+    const k = natPend.k; natPend = null;
+    if (sy.err === 'nospeech') { ui.say = { k, state: 'fail', msg: SPEECH_STEPS }; draw(); return; }
+    const alts = String(sy.t || '').split(' | ').filter(Boolean);
+    const hit = alts.find(x => matches(x, PHRASES[k][0]));
+    if (hit) { if (!learned().includes(k)) save({ learned: learned().concat(k) }); ui.say = null; TP.toast('Excellent, Captain ✅'); speak('Excellent, Captain'); }
+    else { ui.say = { k, state: alts.length ? 'wrong' : 'fail', heard: alts[0] || '', msg: 'مسمعتش حاجة — اضغط تاني وقول الجملة بصوت واضح.' }; if (alts.length) setTimeout(() => speak(PHRASES[k][0]), 300); }
+    draw();
+  });
   async function startSay(k) {
+    const T = window.TP_TRK;
+    if (/Android/i.test(navigator.userAgent) && T && T.ok && Number(T.ver) >= 6) {
+      natPend = { k, at: TP.now() - 2000 };
+      ui.say = { k, state: 'native' }; draw();
+      location.href = 'tplisten://say?k=' + k;
+      return;
+    }
     const m = SR ? await micOk() : 'ok';
     if (m === 'blocked') { ui.say = { k, state: 'fail', msg: MIC_STEPS }; draw(); return; }
     if (m === 'nomic') { ui.say = { k, state: 'fail', msg: 'المايك مش شغال في الموبايل ده — جرّب تقفل أي تطبيق تاني بيستخدم المايك (مكالمة / واتساب) وجرّب تاني. مفيش حاجة اتحسبت.' }; draw(); return; }

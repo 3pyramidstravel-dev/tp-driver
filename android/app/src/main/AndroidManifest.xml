@@ -10,6 +10,9 @@
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+  <queries>
+    <intent><action android:name="android.speech.action.RECOGNIZE_SPEECH" /></intent>
+  </queries>
   <application android:label="تتبع ثري بيراميدز" android:icon="@drawable/ic_app" android:allowBackup="false" android:usesCleartextTraffic="false">
     <activity android:name=".MainActivity" android:exported="true" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:launchMode="singleTask">
       <intent-filter>
@@ -29,6 +32,14 @@
         <category android:name="android.intent.category.DEFAULT" />
         <category android:name="android.intent.category.BROWSABLE" />
         <data android:scheme="tpsync" />
+      </intent-filter>
+    </activity>
+    <activity android:name=".ListenActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="false">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="tplisten" />
       </intent-filter>
     </activity>
     <receiver android:name=".Tick" android:exported="true">

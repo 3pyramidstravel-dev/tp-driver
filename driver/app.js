@@ -1212,7 +1212,7 @@
   }
   function trackerGate() {
     if (!isAndroid || !TP.fb.user() || !me()) return;
-    if (!trkSub && TP.fb.rtOn) trkSub = TP.fb.rtOn('trk/' + TP.fb.user().uid, v => { trk = v || { ok: false }; trackerGate(); }, () => { trk = trk || { ok: false, err: true }; });
+    if (!trkSub && TP.fb.rtOn) trkSub = TP.fb.rtOn('trk/' + TP.fb.user().uid, v => { trk = v || { ok: false }; window.TP_TRK = trk; try { window.dispatchEvent(new CustomEvent('tp-trk')); } catch (e) { /* old */ } trackerGate(); }, () => { trk = trk || { ok: false, err: true }; });
     let g = document.getElementById('tpGate');
     // locked again if the tracker is gone (not heard from for 36 h) or a permission was taken back
     const alive = trk && (trk.err || (trk.ok && (!trk.seen || TP.now() - trk.seen < 36 * 3600000)));
@@ -1236,7 +1236,7 @@
     g.querySelector('#tpGateGo').href = setupLink();
   }
   /** (20 Dec) tracker v5 reports speeding itself — an old tracker gets a one-tap update banner until updated */
-  const TRK_MIN = 5;
+  const TRK_MIN = 6;   // v6: Karim listens through Android's own mic box
   function trkUpdate() {
     let b = document.getElementById('tpTrkUp');
     if (!trk || !trk.ok || !trk.ver || trk.ver >= TRK_MIN) { if (b) b.remove(); return; }
