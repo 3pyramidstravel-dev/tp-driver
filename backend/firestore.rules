@@ -56,6 +56,10 @@ service cloud.firestore {
     }
     function isStaff() { return isActive() && me().kind == 'staff'; }
     function can(p) { return isStaff() && (('all' in me().perms) || (p in me().perms)); }
+    // the company's own people (staff and drivers) — never a client factory's account
+    function ownTeam() { return isActive() && me().get('kind', '') != 'hr'; }
+    // the chairman's role opens Karim's private chats and the app wording: only a holder of "all" gives it or edits its holder
+    function roleOk(before, after) { return (before != 'chairman' && after != 'chairman') || can('all'); }
     function isTop(data) { return data.perms.hasAny(['all', 'staff.manage']); }
     // Anyone whose permissions show money or give top power may only get a device from the GM.
     function isSensitive(data) {
@@ -227,17 +231,21 @@ service cloud.firestore {
         (bootstrapping() && request.resource.data.type == 'staff'
           && request.resource.data.perms == ['all'])
         // staff / HR accounts
-        || (can('staff.manage') && (!isTop(request.resource.data) || can('all')))
+        || (can('staff.manage') && (!isTop(request.resource.data) || can('all'))
+            && roleOk('', request.resource.data.get('role', '')))
         // drivers (never carry staff permissions)
         || (can('drivers.manage') && request.resource.data.type == 'driver'
-            && request.resource.data.perms.size() == 0);
+            && request.resource.data.perms.size() == 0
+            && roleOk('', request.resource.data.get('role', '')));
 
       allow update: if
         (can('staff.manage') && (!isTop(resource.data) || can('all'))
-          && (!isTop(request.resource.data) || can('all')))
+          && (!isTop(request.resource.data) || can('all'))
+          && roleOk(resource.data.get('role', ''), request.resource.data.get('role', '')))
         || (can('drivers.manage') && resource.data.type == 'driver'
             && request.resource.data.type == 'driver'
-            && request.resource.data.perms.size() == 0)
+            && request.resource.data.perms.size() == 0
+            && roleOk(resource.data.get('role', ''), request.resource.data.get('role', '')))
         // anyone may flag that they changed their own PIN (the PIN itself lives in pins/)
         || (isActive() && me().personId == pid
             && changed().hasOnly(['pinChangedAt', 'pinIsDefault', 'wakeLeadMin'])
@@ -694,7 +702,7 @@ service cloud.firestore {
     }
     // notes the management asks Karim to pass on (chairman: to anyone; operations: to the captains)
     match /karimNotes/{nid} {
-      allow read: if isActive();
+      allow read: if ownTeam();
       allow create: if (isChairman() || (can('tracking.view') && request.resource.data.to == 'captains'))
         && request.resource.data.keys().hasOnly(['text', 'to', 'by', 'byId', 'at', 'until'])
         && request.resource.data.text is string && request.resource.data.text.size() <= 500
@@ -711,7 +719,7 @@ service cloud.firestore {
     }
     // Karim's settings (Gemini key + model), set by the chairman; read by signed-in app users
     match /karimCfg/{doc} {
-      allow read: if isActive();
+      allow read: if ownTeam();
       allow write: if isChairman();
     }
     // the driver's "فهمت" to the monitoring notice (once, his own)

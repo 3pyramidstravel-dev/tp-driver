@@ -24,7 +24,7 @@ for (const f of walk('backend', '.mjs')) {
 
 // 2. every local <script>/<link> an HTML page loads exists (a missing file = a dead app)
 console.log('2) page files');
-for (const page of ['driver/index.html', 'control/index.html', 'c/index.html', 'portal/index.html', 'r/index.html', 'index.html']) {
+for (const page of ['driver/index.html', 'control/index.html', 'c/index.html', 'portal/index.html', 'r/index.html', 'index.html', 'beta/control/index.html', 'beta/driver/index.html']) {
   if (!fs.existsSync(path.join(ROOT, page))) continue;
   const html = read(page);
   for (const m of html.matchAll(/(?:src|href)="([^"#:]+?\.(?:js|css|webmanifest))(?:\?[^"]*)?"/g)) {
@@ -75,6 +75,13 @@ for (const f of ['shared/training-content.js', 'beta/shared/training-content.js'
   ok(T.phraseCount(st0, { on: true, pauses: [{ a: at('2026-12-18'), b: at('2026-12-21') }] }, at('2026-12-24')) === 3, f + ': carries on after a pause');
   ok(T.phraseCount(at('2026-12-01'), null, at('2026-12-13')) === 6 + 1, f + ': old captains keep their phrases');
   ok(new Set(T.PHRASES.map(p => p[0].toLowerCase())).size === T.PHRASES.length && new Set(T.FINAL.map(q => q.q)).size === T.FINAL.length, f + ': no repeated phrases/questions');
+}
+// 5. the one-file bundles are up to date with their scripts
+console.log('5) bundles');
+const { PAGES, srcHash } = await import('../tools/bundle.mjs');
+for (const page of PAGES) {
+  const h = srcHash(page);
+  ok(read(page + '/app.bundle.js').startsWith('/* src:' + h) && read(page + '/index.html').includes('app.bundle.js?v=' + h), page + ': old bundle — run node tools/bundle.mjs');
 }
 console.log(`\n${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

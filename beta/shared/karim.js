@@ -2,7 +2,7 @@
    كلّم كريم — chat with Karim, the company's virtual AI manager.
    Used in the driver app (tourism captains, 21 Nov) and in Control Tower
    (every manager, and the chairman himself — Karim knows he is the owner).
-   Karim answers through Gemini (free tier; key in karimCfg/main). He also
+   Karim answers through Gemini (free tier; through the company's server). He also
    carries the management's notes (karimNotes: from Ahmed Samir to anyone,
    from the operations manager to the captains), and can speak his replies
    aloud with the phone's own Arabic voice (TP.voice, free).
@@ -33,9 +33,9 @@
   const speak = t => { if (TP.voice) TP.voice.speak(String(t || ''), { force: true }); };
 
   async function loadCfg() {
-    if (cfg && cfg.key) return cfg;
-    try { cfg = (await TP.fb.get('karimCfg/main')) || {}; } catch (e) { console.warn('karim cfg', e && e.code); cfg = {}; }
-    if (!cfg.key) TP.toast('كريم مش لاقي مفتاح Gemini — اتأكد إنه محفوظ في إعدادات كريم', 'warn');
+    if (cfg && cfg.ready) return cfg;
+    cfg = (await TP.karimCfg()) || {};
+    if (!cfg.ready) TP.toast('كريم مش متاح دلوقتي — اتأكد من النت وجرّب تاني', 'warn');
     return cfg;
   }
   async function loadNotes() {
@@ -106,7 +106,7 @@
       for (const b of [fast, body]) {
         const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 15000);
         try {
-          const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(c.key)}`, { method: 'POST', signal: ac.signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+          const r = await TP.karimPost(m, b, ac.signal);
           clearTimeout(tm);
           if (!r.ok) { last = 'HTTP ' + r.status; console.warn('karim ai', m, r.status); if (r.status === 400 && b === fast) continue; break; }
           const j = await r.json();
@@ -123,7 +123,7 @@
 
   async function ask(history) {
     const c = await loadCfg();
-    if (!c.key || c.on === false) return null;
+    if (!c.ready || c.on === false) return null;
     const contents = history.slice(-20).filter(m => m.f !== 'a').map(m => ({ role: m.f === 'c' ? 'user' : 'model', parts: [{ text: m.t }] }));
     return gem({ systemInstruction: { parts: [{ text: system() }] }, contents, generationConfig: { temperature: 0.8, maxOutputTokens: 2048 } }, c);
   }
@@ -183,7 +183,7 @@
         busy = true; draw(true);
         const b64 = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(String(fr.result).split(',')[1]); fr.readAsDataURL(blob); });
         const c = await loadCfg(); let text = null;
-        if (c.key) text = await gem({ contents: [{ parts: [{ inlineData: { mimeType: type.split(';')[0], data: b64 } }, { text: 'اكتب بالظبط الكلام اللي اتقال في التسجيل ده باللغة اللي اتقال بيها (غالباً عربي مصري)، من غير أي إضافة أو تعليق. لو مفيش كلام واضح اكتب: ...' }] }], generationConfig: { temperature: 0, maxOutputTokens: 2048 } }, c);
+        if (c.ready) text = await gem({ contents: [{ parts: [{ inlineData: { mimeType: type.split(';')[0], data: b64 } }, { text: 'اكتب بالظبط الكلام اللي اتقال في التسجيل ده باللغة اللي اتقال بيها (غالباً عربي مصري)، من غير أي إضافة أو تعليق. لو مفيش كلام واضح اكتب: ...' }] }], generationConfig: { temperature: 0, maxOutputTokens: 2048 } }, c);
         busy = false;
         if (!text || text === '...') { draw(); TP.toast('مقدرتش أسمع الرسالة كويس، جرّب تاني'); return; }
         voiceTurn = true; send('🎤 ' + text);
@@ -206,7 +206,7 @@
     if (call.on) return;
     try { call.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
     catch (e) { TP.toast('اسمح للتطبيق يستخدم المايك علشان تكلّم كريم', 'warn'); return; }
-    const c = await loadCfg(); if (!c.key) { endCall(); return; }
+    const c = await loadCfg(); if (!c.ready) { endCall(); return; }
     call.on = true;
     call.el = document.createElement('div');
     call.el.className = 'kc-call';

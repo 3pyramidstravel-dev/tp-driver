@@ -1219,6 +1219,39 @@ export async function namesEn(req, env, f, nowMs) {
   } catch (e) { return out({ error: 'translation failed' }, 502); }
 }
 
+/* ---------------- كريم: the phones talk to Gemini through here, so its key never leaves the server ---------------- */
+const perUidK = new Map();
+let karimC = null;   // karimCfg/main for 5 minutes
+/** GET /karim → the settings the apps need (never the key) · POST /karim?m=<model> with a Gemini body → Gemini's answer. Staff and drivers only. */
+export async function karim(req, env, f, nowMs) {
+  const H = cors(req), out = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8' }, H) });
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: H });
+  if (req.method !== 'POST' && req.method !== 'GET') return out({ error: 'GET or POST' }, 405);
+  const ctx = { env, now: nowMs || Date.now(), reads: 0, writes: 0, sent: 0, calls: 0, full: false, log: [], pushed: [] };
+  ctx.f = (u, o) => { ctx.calls++; return f ? f(u, o) : fetch(u, o); };
+  let uid;
+  try { uid = await verifyIdToken(ctx, (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')); } catch (e) { return out({ error: 'sign in first' }, 401); }
+  try {
+    const dev = await getDoc(ctx, 'devices/' + uid);
+    const who = dev && dev.active === true && dev.personId ? (dev.kind || ((await getDoc(ctx, 'people/' + dev.personId)) || {}).type) : null;
+    if (!['staff', 'driver'].includes(who)) return out({ error: 'not allowed' }, 403);
+    if (!karimC || karimC.exp < ctx.now) karimC = { c: (await getDoc(ctx, 'karimCfg/main')) || {}, exp: ctx.now + 300000 };
+  } catch (e) { return out({ error: 'try again' }, 503); }
+  const c = karimC.c;
+  if (req.method === 'GET') return out({ ready: !!c.key, on: c.on !== false, voice: c.voice !== false, ttsModel: String(c.ttsModel || ''), ttsVoice: String(c.ttsVoice || '') });
+  if (!c.key || c.on === false) return out({ error: 'karim is off' }, 501);
+  const m = new URL(req.url).searchParams.get('m') || '';
+  if (!/^gemini-[a-z0-9.-]{1,60}$/.test(m)) return out({ error: 'model' }, 400);
+  const hist = (perUidK.get(uid) || []).filter(t => ctx.now - t < 60000); if (hist.length >= 40) return out({ error: 'too many — wait a minute' }, 429); hist.push(ctx.now); perUidK.set(uid, hist);
+  const body = await req.arrayBuffer();
+  if (!body.byteLength || body.byteLength > 6000000) return out({ error: 'size' }, 413);
+  try {
+    const r = await ctx.f(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-goog-api-key': c.key }, body });
+    if (!r.ok) { console.log('karim', m, r.status, (await r.text()).slice(0, 200)); return out({ error: 'gemini ' + r.status }, r.status); }
+    return new Response(r.body, { status: 200, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8' }, H) });
+  } catch (e) { return out({ error: 'gemini unreachable' }, 502); }
+}
+
 /* ---------------- a new trip: tell the driver's phone right away ---------------- */
 const perUidN = new Map();
 /** POST /notify {id} from the Control Tower (missions.manage) after saving a trip → a push to the driver's phones. */
@@ -1677,6 +1710,7 @@ export default {
     const url = new URL(req.url);
     if (url.pathname === '/translate') return translate(req, env);
     if (url.pathname === '/names') return namesEn(req, env);
+    if (url.pathname === '/karim') return karim(req, env);
     if (url.pathname === '/notify') return notifyMission(req, env);
     if (url.pathname === '/resolve') return resolveMap(req, env);
     if (url.pathname === '/check') {
