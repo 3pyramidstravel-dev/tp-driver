@@ -156,8 +156,33 @@
     const s = await F.getDocs(buildQuery(colPath, opts));
     return s.docs.map(d => Object.assign({ id: d.id }, d.data()));
   };
-  fb.onDoc = (path, cb, err) => F.onSnapshot(ref(path), s => cb(s.exists() ? Object.assign({ id: s.id }, s.data()) : null), err || (e => console.error(path, e)));
-  fb.onCol = (colPath, opts, cb, err) => F.onSnapshot(buildQuery(colPath, opts),
+  /* The Control Tower (fb.guard) opens on the data it saved last time, then the server's answer replaces it.
+     Until the server confirms a list, it is "stale": shown, but nothing may be written from it (control/app.js).
+     Paths in fb.confirm (this device, its person) are never taken from the saved copy — access is always asked from the server. */
+  const stale = new Set(); let staleN = 0;
+  fb.stale = () => stale.size;
+  const staleSet = (k, on) => { const was = stale.size; if (on) stale.add(k); else stale.delete(k); if (!was !== !stale.size) document.dispatchEvent(new CustomEvent('tp:stale')); };
+  function guarded(target, read, cb, err, wait) {
+    const k = ++staleN; let fresh = false, last;
+    const off = F.onSnapshot(target, { includeMetadataChanges: true }, s => {
+      const saved = s.metadata.fromCache && !fresh;
+      if (saved && wait) return;
+      const confirmed = !saved && !fresh; if (confirmed) fresh = true;
+      const v = read(s), j = JSON.stringify(v);
+      if (!confirmed && j === last) return;   // only the "sent / saved" mark changed
+      last = j;
+      if (saved) staleSet(k, true);
+      try { cb(v, fresh); } finally { if (fresh) staleSet(k, false); }
+    }, e => { staleSet(k, false); (err || (x => console.error(x)))(e); });
+    return () => { staleSet(k, false); off(); };
+  }
+  const readDoc = s => s.exists() ? Object.assign({ id: s.id }, s.data()) : null;
+  const readCol = s => s.docs.map(d => Object.assign({ id: d.id }, d.data()));
+  /** Removes the saved copy from this browser (the device was removed or stopped). */
+  fb.wipe = async () => { try { await F.terminate(db); await F.clearIndexedDbPersistence(db); } catch (e) { console.warn('wipe', e); } };
+
+  fb.onDoc = (path, cb, err) => fb.guard ? guarded(ref(path), readDoc, cb, err, fb.confirm && fb.confirm(path)) : F.onSnapshot(ref(path), s => cb(s.exists() ? Object.assign({ id: s.id }, s.data()) : null), err || (e => console.error(path, e)));
+  fb.onCol = (colPath, opts, cb, err) => fb.guard ? guarded(buildQuery(colPath, opts), readCol, cb, err) : F.onSnapshot(buildQuery(colPath, opts),
     s => cb(s.docs.map(d => Object.assign({ id: d.id }, d.data()))), err || (e => console.error(colPath, e)));
 
   /** Atomic multi-document write: [{op:'set'|'update'|'delete', path, data, merge}] */

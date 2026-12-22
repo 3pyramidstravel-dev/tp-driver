@@ -78,6 +78,12 @@
     const m = marks()[S.uid];
     if (m && !TP.store.get(WHY + '-' + S.uid, null)) TP.store.set(WHY + '-' + S.uid, { reason: 'removed', prev: S.uid, since: m.at, at: Date.now() });
   }
+  /** This device lost its access: the Control Tower's saved data leaves this browser too (once). */
+  async function wipeSaved() {
+    const m = marks(); if (!TP.fb.guard || !m[S.uid]) return false;
+    delete m[S.uid]; TP.store.set(MARK, m);
+    await TP.fb.wipe(); location.reload(); return true;
+  }
   const WHY_TEXT = {
     wiped: 'الجهاز ده مفيهوش دخول قديم (جهاز جديد، أو المتصفح مسح بياناته)',
     'signin-lost': 'بيانات البرنامج لسه موجودة لكن الدخول اتلغى (رقم الجهاز القديم {p}) — ده من عندنا مش من الموبايل',
@@ -105,12 +111,13 @@
       if (!dev) {
         noteRemoved();
         stopSession();
+        if (await wipeSaved()) return;
         if (wasIn) { wasIn = false; TP.toast('تم إزالة هذا الجهاز من النظام', 'warn'); }
         const state = await TP.fb.get('system/state').catch(() => null);
         if (!state && opts.kind === 'staff') return showSetup();
         return showActivation();
       }
-      if (dev.active !== true) { stopSession(); return screenMessage('الوصول موقوف', 'تم إيقاف هذا الجهاز من الإدارة. كلّم الإدارة لو محتاج تدخل تاني.'); }
+      if (dev.active !== true) { stopSession(); if (await wipeSaved()) return; return screenMessage('الوصول موقوف', 'تم إيقاف هذا الجهاز من الإدارة. كلّم الإدارة لو محتاج تدخل تاني.'); }
       if (dev.kind !== opts.kind) {
         stopSession();
         return screenMessage('الجهاز ده لشاشة تانية', `الجهاز متفعل على ${KIND_NAMES[dev.kind] || dev.kind}. افتح الشاشة الصحيحة، أو اطلب من الإدارة إزالة الجهاز وتفعيله من جديد.`);

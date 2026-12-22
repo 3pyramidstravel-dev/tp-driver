@@ -96,6 +96,7 @@
     } catch (e) { /* no sound available */ }
   }
   function renderAlerts() {
+    if (TP.fb.stale()) return;   // never ring or warn from saved data — 'tp:stale' calls this once the server answered
     const el = $('#alerts'); if (!el) return;
     const D = TP.D; let h = '';
     if (S.can('tracking.view') && D.incidents.length) {
@@ -181,6 +182,19 @@
   window.addEventListener('offline', () => $('#live').classList.add('off'));
   setInterval(() => { if (current === 'devices' || current === 'overview' || current === 'today' || current === 'wake') scheduleRender(); if (S.ready) { renderAlerts(); renderNav(); } }, 30000); // refresh "online now" & countdowns
 
+  /* opened on the last saved data: it shows at once, and nothing can be pressed inside the page until the server's data arrives */
+  const D0 = TP.D;
+  function staleUi() {
+    const on = !!TP.fb.stale();
+    $('#view').inert = on;
+    let b = $('#ctStale');
+    if (on && !b) { b = document.createElement('div'); b.id = 'ctStale'; b.className = 'ct-stale'; b.setAttribute('role', 'status'); b.textContent = 'دي آخر بيانات محفوظة — بيتحدّث دلوقتي…'; document.body.appendChild(b); }
+    if (!on && b) b.remove();
+    if (!on && S.ready) { renderAlerts(); renderNav(); ['requests', 'signups'].forEach(k => D0.loaded[k] && document.dispatchEvent(new CustomEvent('tp:data', { detail: k }))); }   // the automatic steps waited too
+  }
+  document.addEventListener('tp:stale', staleUi);
+  TP.fb.stale = TP.fb.stale || (() => 0);   // a phone that still holds an older fb.js for a few minutes
+
   let permsKey = null;
   document.addEventListener('tp:session', () => {
     const k = JSON.stringify(S.perms);
@@ -190,5 +204,7 @@
   document.addEventListener('tp:install', () => { if (S.ready) renderAlerts(); });
   document.addEventListener('tp:session-end', () => { permsKey = null; TP.data.stop(); $('#ct').hidden = true; });
 
+  TP.fb.offline = TP.fb.guard = true;
+  TP.fb.confirm = path => /^(devices|people|activationRequests)\//.test(path);
   S.start({ kind: 'staff', base: '../shared/', onReady() { /* tp:session handles everything */ } });
 })(window.TP = window.TP || {});

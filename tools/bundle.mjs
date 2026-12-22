@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const PAGES = ['beta/control', 'beta/driver'];
+export const PAGES = ['control', 'driver', 'beta/control', 'beta/driver'];
 export function sources(page) {
   const list = fs.readFileSync(path.join(ROOT, page, 'bundle.txt'), 'utf8').split('\n').map(s => s.trim()).filter(s => s && !s.startsWith('#'));
   return list.map(f => ({ f, code: fs.readFileSync(path.join(ROOT, page, f), 'utf8') }));

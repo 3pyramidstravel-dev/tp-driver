@@ -103,7 +103,7 @@
   /* ---------- auto-check new requests against open codes (runs on any open control screen) ---------- */
   const checking = new Set();
   document.addEventListener('tp:data', e => {
-    if (!S.can('devices.manage') || (e.detail !== 'requests' && e.detail !== 'codes') || !D.loaded.codes || !D.loaded.people) return;
+    if (!S.can('devices.manage') || (e.detail !== 'requests' && e.detail !== 'codes') || !D.loaded.codes || !D.loaded.people || TP.fb.stale()) return;
     const key = r => r.id + ':' + r.attempts + ':' + r.code + ':' + ((TP.toDate(r.updatedAt) || TP.toDate(r.createdAt) || 0) - 0);
     D.requests.filter(r => r.status === 'pending' && !checking.has(key(r))).forEach(r => {
       checking.add(key(r));

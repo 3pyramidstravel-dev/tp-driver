@@ -19,20 +19,20 @@
   const lazy = {};
   let wanted = [];
   const LAZY = {
-    audit: () => S.can('audit.view') && TP.fb.onCol('audit', { orderBy: ['at', 'desc'], limit: 300 }, l => { D.audit = l; emit('audit'); }, err => { console.warn('audit', err && err.code); emit('audit'); }),
+    audit: () => S.can('audit.view') && TP.fb.onCol('audit', { orderBy: ['at', 'desc'], limit: 300 }, (l, fresh) => { D.audit = l; emit('audit', fresh); }, err => { console.warn('audit', err && err.code); emit('audit'); }),
     presence: () => (S.can('devices.manage') || S.can('tracking.view') || S.can('staff.manage') || S.can('drivers.manage'))
-      && TP.fb.onCol('presence', null, l => { const m = {}; l.forEach(x => { m[x.id] = x; }); D.presence = m; emit('presence'); }, err => { console.warn('presence', err && err.code); emit('presence'); })
+      && TP.fb.onCol('presence', null, (l, fresh) => { const m = {}; l.forEach(x => { m[x.id] = x; }); D.presence = m; emit('presence', fresh); }, err => { console.warn('presence', err && err.code); emit('presence'); })
   };
 
   function dropLazy(keep) { Object.keys(lazy).forEach(k => { if (!keep.includes(k)) { try { lazy[k](); } catch (e) { /* ignore */ } delete lazy[k]; } }); }
-  const emit = key => { D.loaded[key] = true; document.dispatchEvent(new CustomEvent('tp:data', { detail: key })); };
+  const emit = (key, fresh) => { if (fresh !== false) D.loaded[key] = true;   /* loaded = confirmed by the server: the automatic writes wait for it */ document.dispatchEvent(new CustomEvent('tp:data', { detail: key })); };
   const byName = (a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar');
   const toMap = list => { const m = {}; list.forEach(x => { m[x.id] = x; }); return m; };
 
   function sub(key, colPath, opts, transform) {
-    unsubs.push(TP.fb.onCol(colPath, opts, list => {
+    unsubs.push(TP.fb.onCol(colPath, opts, (list, fresh) => {
       D[key] = transform ? transform(list) : list;
-      emit(key);
+      emit(key, fresh);
     }, err => { console.warn(key, err && err.code); D[key] = D[key] || []; emit(key); }));
   }
 
@@ -49,10 +49,10 @@
       /* phase 5–6 — factory requests, driver expenses, export lock */
       if (can('missions.manage') || can('lines.manage') || can('airport.manage')) sub('factoryRequests', 'requests', { where: [['status', '==', 'pending']] }, l => l.sort((a, b) => ((TP.toDate(a.at) || 0) - (TP.toDate(b.at) || 0))));
       if (can('missions.manage') || can('advances.manage')) sub('expensesPending', 'expenses', { where: [['status', '==', 'pending']] }, l => l.sort((a, b) => (a.at || 0) - (b.at || 0)));
-      unsubs.push(TP.fb.onDoc('system/lock', d => { D.lock = d; emit('lock'); }, () => emit('lock')));
+      unsubs.push(TP.fb.onDoc('system/lock', (d, fresh) => { D.lock = d; emit('lock', fresh); }, () => emit('lock')));
       // فترات الحساب (each factory's month, from a date to a date) and what is closed
-      unsubs.push(TP.fb.onDoc('system/periods', d => { TP.period.set(d); D.periods = d || {}; emit('periods'); }, () => emit('periods')));
-      unsubs.push(TP.fb.onDoc('system/flightUsage', d => { D.flightUsage = d; emit('flightUsage'); }, () => {}));
+      unsubs.push(TP.fb.onDoc('system/periods', (d, fresh) => { TP.period.set(d); D.periods = d || {}; emit('periods', fresh); }, () => emit('periods')));
+      unsubs.push(TP.fb.onDoc('system/flightUsage', (d, fresh) => { D.flightUsage = d; emit('flightUsage', fresh); }, () => {}));
       if (can('devices.manage')) {
         // only the open ones (used codes and finished requests stay in the database, unread)
         sub('codes', 'activationCodes', { where: [['used', '==', false]] }, l => l.sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)));
@@ -72,9 +72,9 @@
       if (can('fleet.manage') || can('salary.manage') || can('tracking.view') || can('reports.finance') || can('month.close')) sub('fleet', 'fleet', null);
       if (can('salary.manage')) sub('salaryBase', 'salaryBase', null, toMap);
       // the database's use of today's free quota (the cloud alarm writes it every 15 minutes) — the general manager
-      if (can('all')) unsubs.push(TP.fb.onDoc('system/usage', d => { D.usage = d; emit('usage'); }, () => emit('usage')));
-      if (can('all')) unsubs.push(TP.fb.onDoc('system/beat', d => { D.beat = d; emit('beat'); }, () => {}));
-      unsubs.push(TP.fb.onDoc('system/settings', s => { D.settings = Object.assign({}, TP.DEFAULT_SETTINGS, s || {}); emit('settings'); }, () => emit('settings')));
+      if (can('all')) unsubs.push(TP.fb.onDoc('system/usage', (d, fresh) => { D.usage = d; emit('usage', fresh); }, () => emit('usage')));
+      if (can('all')) unsubs.push(TP.fb.onDoc('system/beat', (d, fresh) => { D.beat = d; emit('beat', fresh); }, () => {}));
+      unsubs.push(TP.fb.onDoc('system/settings', (s, fresh) => { D.settings = Object.assign({}, TP.DEFAULT_SETTINGS, s || {}); emit('settings', fresh); }, () => emit('settings')));
       /* phase 2 — the working day */
       const today = D.todayKey = TP.dayKey();
       if (TP.staffSeesDays(S.perms)) {
@@ -87,9 +87,9 @@
       D.wakePlans = {}; D.wakeAcks = [];
       if (can('wake.supervise') || can('tracking.view') || can('times.correct')) {
         const days = [today, TP.ops.addDays(today, 1)];
-        days.forEach(day => unsubs.push(TP.fb.onDoc('wake/' + day, d => { D.wakePlans[day] = d; emit('wake'); }, err => { console.warn('wake', err && err.code); emit('wake'); })));
+        days.forEach(day => unsubs.push(TP.fb.onDoc('wake/' + day, (d, fresh) => { D.wakePlans[day] = d; emit('wake', fresh); }, err => { console.warn('wake', err && err.code); emit('wake'); })));
         sub('wakeAcks', 'wakeAcks', { where: [['day', 'in', days]] });
-        if (can('wake.supervise') || can('tracking.view')) unsubs.push(TP.fb.onDoc('system/wakeWatch', d => { D.wakeWatch = d; emit('wake'); }, () => {}));
+        if (can('wake.supervise') || can('tracking.view')) unsubs.push(TP.fb.onDoc('system/wakeWatch', (d, fresh) => { D.wakeWatch = d; emit('wake', fresh); }, () => {}));
       }
       TP.data.need(wanted);   // the open page's extra data (after a restart: new day, new permissions)
     },

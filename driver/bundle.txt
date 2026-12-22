@@ -1,0 +1,24 @@
+# scripts of this page, in order — after a change run: node tools/bundle.mjs
+../shared/firebase-config.js
+../shared/core.js
+../shared/perms.js
+../shared/rates.js
+../shared/ops.js
+../shared/wakecore.js
+../shared/flightcore.js
+../shared/fleetcore.js
+../shared/xlsx.js
+../shared/report.js
+../shared/i18n.js
+../shared/guest.js
+../shared/voice.js
+../shared/gvoice.js
+../shared/fb.js
+../shared/install.js
+../shared/loud.js
+../shared/session.js
+fleet.js
+../shared/training-content.js
+training.js
+../shared/karim.js
+app.js

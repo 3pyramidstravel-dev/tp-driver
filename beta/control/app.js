@@ -193,6 +193,7 @@
     if (!on && S.ready) { renderAlerts(); renderNav(); ['requests', 'signups'].forEach(k => D0.loaded[k] && document.dispatchEvent(new CustomEvent('tp:data', { detail: k }))); }   // the automatic steps waited too
   }
   document.addEventListener('tp:stale', staleUi);
+  TP.fb.stale = TP.fb.stale || (() => 0);   // a phone that still holds an older fb.js for a few minutes
 
   let permsKey = null;
   document.addEventListener('tp:session', () => {

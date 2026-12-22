@@ -248,7 +248,7 @@
      trip already started), makes his follow-up link from the token his page made — then his page opens it. */
   const taking = new Set();
   async function takeSignups() {
-    if (!TP.session.can('lines.manage') || !D.loaded.lines || !D.loaded.signups) return;
+    if (!TP.session.can('lines.manage') || !D.loaded.lines || !D.loaded.signups || TP.fb.stale()) return;
     for (const sg of D.signups.slice()) {
       if (taking.has(sg.id)) continue;
       taking.add(sg.id);
