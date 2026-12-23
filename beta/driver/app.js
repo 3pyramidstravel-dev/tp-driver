@@ -641,7 +641,7 @@
     add('inst', 'تثبيت البرنامج', 'على الشاشة الرئيسية', 'ثبّت', TP.install ? TP.install.installed() : true);
     add('push', 'التنبيهات', 'علشان منبه الصحيان والمشاوير يوصلك', 'فعّل', push === 'unsupported' ? null : push === 'granted');
     add('gps', 'الموقع (GPS)', 'اختار "سماح"', 'فعّل', st.gps === 'denied' ? false : PC.perm.geolocation ? PC.perm.geolocation === 'granted' : null);
-    add('mic', 'المايك', 'للتدريب و"قول لكريم"', 'فعّل', PC.perm.microphone === 'denied' ? false : PC.perm.microphone === 'granted' || TP.store.get('tp-mic-ok', false) || (trk && trk.ok && (trk.ver || 0) >= 6) ? true : PC.perm.microphone ? false : null);
+    add('mic', 'المايك', 'للتدريب و"قول لكريم"', 'فعّل', PC.perm.microphone === 'granted' || TP.store.get('tp-mic-ok', false) || (trk && trk.ok && (trk.ver || 0) >= 6) ? true : PC.perm.microphone ? false : null);
     if (android()) {
       const alive = trk ? !!(trk.ok && (!trk.seen || TP.now() - trk.seen < 36 * 3600000)) : null;
       add('trk', 'برنامج التتبع', 'افتحه ووافق على كل الأذونات', 'افتح', alive);
@@ -678,7 +678,7 @@
         if (PC.perm.geolocation === 'denied' || st.gps === 'denied') return pcSteps('افتح الموقع', ['دوس على علامة 🔒 أو ⓘ جنب عنوان الموقع فوق', 'اختار <b>الأذونات</b> ← <b>الموقع</b>', 'اختار <b>سماح</b>', 'وتأكد إن الـ GPS شغال في الموبايل']);
         navigator.geolocation.getCurrentPosition(() => { st.gps = 'ok'; render(); }, () => render(), { enableHighAccuracy: true, timeout: 15000 });
       } else if (k === 'mic') {
-        if (PC.perm.microphone === 'denied') return pcSteps('افتح المايك', ['دوس على علامة 🔒 أو ⓘ جنب عنوان الموقع فوق', 'اختار <b>الأذونات</b> ← <b>الميكروفون</b>', 'اختار <b>سماح</b>']);
+        if (PC.perm.microphone === 'denied') return pcSteps('افتح المايك', ['دوس على علامة 🔒 أو ⓘ جنب عنوان الموقع فوق', 'اختار <b>الأذونات</b> ← <b>الميكروفون</b>', 'اختار <b>سماح</b>', 'ارجع للتطبيق ودوس <b>خلصت</b>'], () => { TP.store.set('tp-mic-ok', true); render(); });
         try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); m.getTracks().forEach(t => t.stop()); TP.store.set('tp-mic-ok', true); TP.toast('المايك اتفعل ✓'); } catch (e) {
           // the mic would not open: the steps, and "خلصت" closes the step for good
           pcSteps('افتح المايك', ['افتح <b>الإعدادات</b> في الموبايل ← <b>التطبيقات</b> ← <b>Chrome</b>', 'ادخل <b>الأذونات</b> ← <b>الميكروفون</b> ← <b>السماح أثناء استخدام التطبيق</b>', 'ارجع لـ Chrome: 🔒 جنب العنوان ← <b>الأذونات</b> ← <b>الميكروفون: سماح</b>', 'ارجع للتطبيق ودوس <b>خلصت</b>'], () => { TP.store.set('tp-mic-ok', true); render(); });
