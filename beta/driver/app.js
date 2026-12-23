@@ -1311,7 +1311,7 @@
     g.querySelector('#tpGateGo').href = setupLink();
   }
   /** (20 Dec) tracker v5 reports speeding itself — an old tracker gets a one-tap update banner until updated */
-  const TRK_MIN = 6;   // v6: Karim listens through Android's own mic box
+  const TRK_MIN = 7;   // v7: the phone rings the wake-up itself
   function trkUpdate() {
     let b = document.getElementById('tpTrkUp');
     if (!trk || !trk.ok || !trk.ver || trk.ver >= TRK_MIN) { if (b) b.remove(); return; }
