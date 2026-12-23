@@ -9,9 +9,13 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dayKey = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
   const hour = () => Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(new Date())) % 24;
+  // (23 Dec) a driver / manager can hide the card for himself — for that day only; the next warning shows again
+  const hkey = () => 'tp-wx-hide-' + (W && W.day) + '-' + (W && W.kind);
+  const hidden = () => { try { return localStorage.getItem(hkey()) === '1'; } catch (e) { return false; } };
   /** the warning to show now, or null */
-  function current() {
+  function current(all) {
     if (!W || !W.level || !W.kind || !BG[W.kind]) return null;
+    if (!all && hidden()) return null;
     const now = Date.now(), h = hour(), today = dayKey(now), tomorrow = dayKey(now + 86400000);
     if (W.manual && (W.day === today || W.day === tomorrow)) return W;   // published by hand: shown at once
     if (W.day === tomorrow && h >= 18) return W;
@@ -34,6 +38,7 @@
       return `<section class="tp-wx" data-wx="${esc(w.kind)}" style="position:relative;border-radius:18px;overflow:hidden;min-height:300px;margin:0 0 14px;color:#fff;background:${BG[w.kind][1]}">
         <canvas class="tp-wx-cv" role="img" aria-label="${esc(w.title)}" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
         <div style="position:relative;padding:18px;display:flex;flex-direction:column;min-height:300px;box-sizing:border-box">
+          <button type="button" class="tp-wx-x" aria-label="إخفاء" style="position:absolute;top:10px;left:10px;border:0;border-radius:20px;padding:6px 12px;background:rgba(0,0,0,.45);color:#fff;font:inherit;font-size:13px">✕ إخفاء</button>
           <span style="align-self:flex-start;font-size:13px;padding:4px 12px;border-radius:20px;font-weight:700;background:${red ? '#e24b4a' : '#ef9f27'}">${red ? 'تحذير درجة تانية' : 'تحذير درجة أولى'}</span>
           <h3 style="color:#fff;font-size:22px;margin:10px 0 2px">${esc(w.title)}</h3>
           <div style="font-size:14px;opacity:.92">${esc(w.sub)}</div>
@@ -45,6 +50,8 @@
     play(root) {
       cancelAnimationFrame(raf);
       const box = (root || document).querySelector('.tp-wx'); if (!box) return;
+      const x0 = box.querySelector('.tp-wx-x');
+      if (x0) x0.onclick = () => { try { localStorage.setItem(hkey(), '1'); } catch (e) { /* */ } box.remove(); };
       const cv = box.querySelector('canvas'), x = cv.getContext('2d'), k = box.dataset.wx, bg = BG[k];
       const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
       let w, h, P = [], fl = 0;

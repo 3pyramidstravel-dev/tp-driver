@@ -1066,8 +1066,9 @@ async function weatherJob(ctx, now, hr) {
   const day = hr >= 18 ? tomorrow : today, cur = (await getDoc(ctx, 'public/weather').catch(() => null)) || {};
   let w = cur;
   // a warning published by hand from the Control Tower wins until its day is over; otherwise only evenings and the 4 am check look
-  const manual = cur.manual && (cur.day === today || cur.day === tomorrow);
-  if (!manual && !(hr >= 18 || hr === 4)) return;
+  // a warning published or switched off by hand wins for ITS day only — the next day is checked automatically again
+  const manual = cur.manual && cur.day === day;
+  if (!(cur.manual && (cur.day === today || cur.day === tomorrow) && cur.level) && !(hr >= 18 || hr === 4)) return;
   if (!manual && (cur.day !== day || now - (Number(cur.at) || 0) >= 3600000 || (hr === 4 && !cur.am4))) {
     const f = await weatherLook(ctx, day);
     if (day === today) f.title = f.title.replace('بكره', 'النهارده');

@@ -179,7 +179,7 @@
     dust: ['عاصفة ترابية', ['اقفل الشبابيك وشغّل تكييف داخلي', 'الإضاءة شغالة طول الطريق', 'خلي بالك من الأشجار واللافتات', 'الضيوف: طمّنهم وخليهم في العربية']] };
   function wxHtml() {
     if (!(TP.session && TP.session.can && TP.session.can('settings.edit'))) return '';
-    const cur = TP.wx && TP.wx.current();
+    const cur = TP.wx && TP.wx.current(true);   // the admin sees it even if he hid the card for himself
     return `<section class="card"><div class="card-head"><h3>🌫️ تحذير الطقس</h3></div>
       <p class="small muted">${cur ? `ظاهر دلوقتي: ${cur.title}` : 'السيستم بيشيّك على الطقس لوحده كل مسا. لو انت عارف إن فيه شبورة أو مطر، انشر التحذير بنفسك:'}</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
@@ -187,7 +187,9 @@
         <select class="input" id="wxL" style="flex:1;min-width:120px"><option value="1">درجة أولى</option><option value="2">درجة تانية</option></select>
         <select class="input" id="wxD" style="flex:1;min-width:120px"><option value="t">بكره الصبح</option><option value="n">النهارده</option></select>
       </div>
-      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary" type="button" id="wxGo">انشر التحذير لكل السواقين والمصانع</button>${cur ? '<button class="btn" type="button" id="wxOff">شيل التحذير</button>' : ''}</div></section>`;
+      ${cur ? '<button class="btn btn-block" type="button" id="wxOff" style="margin-top:8px;width:100%">⛔ إلغاء التحذير الحالي (بيرجع يشتغل لوحده من بكره)</button>' : ''}
+      <button class="btn btn-primary" type="button" id="wxGo" style="margin-top:8px;width:100%">انشر تحذير بإيدك</button>
+      <p class="small muted" style="margin-top:6px">النشر أوتوماتيك كل يوم من 6 المسا — الزرار ده بس لو عايز تنشر بنفسك.</p></section>`;
   }
   function wxBind(root) {
     const go = root.querySelector('#wxGo'); if (!go) return;
@@ -202,7 +204,7 @@
       } catch (e) { TP.toast('مقدرتش أنشر — محتاج صلاحية الإعدادات', 'warn'); }
     };
     const off = root.querySelector('#wxOff');
-    if (off) off.onclick = async () => { try { await TP.fb.set('public/weather', { level: 0, manual: true, at: TP.now() }, true); TP.toast('التحذير اتشال'); TP.rerender(); } catch (e) { TP.toast('مقدرتش', 'warn'); } };
+    if (off) off.onclick = async () => { try { await TP.fb.set('public/weather', { level: 0, manual: true, at: TP.now() }, true); TP.toast('التحذير اتلغى لكل الناس — بكره بيرجع يشتغل لوحده'); TP.rerender(); } catch (e) { TP.toast('مقدرتش', 'warn'); } };
   }
   TP.views.settings = {
     deps: ['settings'],
