@@ -639,7 +639,13 @@
     if (push !== 'granted' && push !== 'unsupported') out.push({ k: 'push', t: 'التنبيهات', d: 'علشان منبه الصحيان والمشاوير يوصلك', b: 'فعّل' });
     if (st.gps === 'denied' || (PC.perm.geolocation && PC.perm.geolocation !== 'granted')) out.push({ k: 'gps', t: 'الموقع (GPS)', d: 'اختار "سماح"', b: 'فعّل' });
     if (PC.perm.microphone && PC.perm.microphone !== 'granted') out.push({ k: 'mic', t: 'المايك', d: 'للتدريب و"قول لكريم"', b: 'فعّل' });
-    if (android() && (!trk || !trk.ok || !trk.ver || trk.ver < TRK_MIN)) out.push({ k: 'trk', t: 'برنامج التتبع', d: trk && trk.ok ? 'فيه نسخة جديدة — حدّثه' : 'نزّله وافتحه مرة', b: trk && trk.ok ? 'حدّث' : 'نزّل' });
+    // (23 Dec) the tracker's state comes in a moment after opening — no row until it is known (it showed "نزّل" by mistake)
+    if (android() && trk) {
+      const alive = trk.ok && (!trk.seen || TP.now() - trk.seen < 36 * 3600000);
+      if (!alive) out.push({ k: 'trk', t: 'برنامج التتبع', d: 'افتحه ووافق على كل الأذونات', b: 'افتح' });
+      else if (!trk.ver || trk.ver < TRK_MIN) out.push({ k: 'trkUp', t: 'برنامج التتبع', d: 'فيه نسخة جديدة فيها المنبه — حدّثه', b: 'حدّث' });
+    }
+    if (TP.voice && TP.voice.available() && TP.voice.cfg().on && !TP.voice.hasArabic()) out.push({ k: 'tts', t: 'الصوت العربي', d: 'علشان التطبيق يكلمك بالعربي', b: 'ظبّط' });
     if (TP.loud && !TP.loud.done()) out.push({ k: 'loud', t: 'صوت التنبيه العالي', d: 'يرن زي المنبه', b: 'ظبّط' });
     if (TP.install && !TP.install.installed()) out.push({ k: 'inst', t: 'تثبيت البرنامج', d: 'على الشاشة الرئيسية', b: 'ثبّت' });
     return out;
@@ -671,6 +677,11 @@
         try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); m.getTracks().forEach(t => t.stop()); TP.toast('المايك اتفعل ✓'); } catch (e) { TP.toast('دوس "سماح" لما يطلع لك السؤال', 'warn'); }
         render();
       } else if (k === 'trk') {
+        location.href = setupLink();   // opens the tracker (or downloads it when it isn't there) and links it
+      } else if (k === 'tts') {
+        try { location.href = 'intent:#Intent;action=com.android.settings.TTS_SETTINGS;end'; } catch (e) { /* */ }
+        setTimeout(() => pcSteps('الصوت العربي', ['في الصفحة اللي اتفتحت: اختار <b>محرك Google</b>', 'دوس ⚙️ جنبه ← <b>تثبيت بيانات الصوت</b>', 'اختار <b>العربية</b> ونزّلها', 'ارجع للتطبيق'], () => render()), 800);
+      } else if (k === 'trkUp') {
         location.href = APK;
         setTimeout(() => pcSteps('تسطيب برنامج التتبع', ['استنى التحميل يخلص', 'افتح الملف <b>TP-Tracker.apk</b> من الإشعارات', 'لو سألك: اختار <b>الإعدادات</b> ← شغّل <b>السماح من المصدر ده</b>', 'دوس <b>تثبيت</b> أو <b>تحديث</b>', 'افتح البرنامج ووافق على كل الأذونات (الموقع: <b>طول الوقت</b>)']), 1200);
       } else if (k === 'loud') TP.loud.guide();
@@ -1152,7 +1163,7 @@
   /* the spoken encouragement (agreed 8 Nov): the chairman's words and voice, the driver's first name */
   const say = key => !!(TP.voice && S.person && TP.voice.say(key, { n: (S.person.name || '').trim().split(/\s+/)[0] || '' }));
   // a phone with no Arabic voice reads the Arabic with a foreign voice (or stays silent) — tell the driver once
-  setTimeout(() => { try { if (TP.voice && TP.voice.available() && TP.voice.cfg().on && !TP.voice.hasArabic()) TP.toast('🔊 صوت التنبيهات مش متظبط على الموبايل ده — اطلب من الإدارة تظبطهولك (الصوت العربي)', 'warn'); } catch (e) { /* ignore */ } }, 6000);
+  setTimeout(() => { try { if (false) TP.toast('🔊 صوت التنبيهات مش متظبط على الموبايل ده — اطلب من الإدارة تظبطهولك (الصوت العربي)', 'warn'); } catch (e) { /* ignore */ } }, 6000);
   const soonSaid = new Set();
   /** "فاضل ربع ساعة" once per trip, 15 minutes before its time */
   function checkSoon() {
@@ -1287,7 +1298,7 @@
   }
   function trackerGate() {
     if (!isAndroid || !TP.fb.user() || !me()) return;
-    if (!trkSub && TP.fb.rtOn) trkSub = TP.fb.rtOn('trk/' + TP.fb.user().uid, v => { trk = v || { ok: false }; window.TP_TRK = trk; try { window.dispatchEvent(new CustomEvent('tp-trk')); } catch (e) { /* old */ } trackerGate(); }, () => { trk = trk || { ok: false, err: true }; });
+    if (!trkSub && TP.fb.rtOn) trkSub = TP.fb.rtOn('trk/' + TP.fb.user().uid, v => { trk = v || { ok: false }; window.TP_TRK = trk; if (st.tab === 'today' && S.ready) queue(); try { window.dispatchEvent(new CustomEvent('tp-trk')); } catch (e) { /* old */ } trackerGate(); }, () => { trk = trk || { ok: false, err: true }; });
     let g = document.getElementById('tpGate');
     // locked again if the tracker is gone (not heard from for 36 h) or a permission was taken back
     const alive = trk && (trk.err || (trk.ok && (!trk.seen || TP.now() - trk.seen < 36 * 3600000)));
