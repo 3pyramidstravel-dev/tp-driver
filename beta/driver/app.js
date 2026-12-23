@@ -649,7 +649,7 @@
     }
     if (TP.loud) add('loud', 'صوت التنبيه العالي', 'يرن زي المنبه', 'ظبّط', TP.loud.done());
     if (kind() !== 'line') add('ring', 'تنبيه المشوار زي المكالمة', 'صوت Chrome = رنة مكالمة', 'ظبّط', TP.store.get('tp-soundset', false));
-    if (TP.voice && TP.voice.available() && TP.voice.cfg().on) add('tts', 'الصوت العربي', 'علشان التطبيق يكلمك بالعربي', 'ظبّط', TP.voice.hasArabic());
+    if (TP.voice && TP.voice.available() && TP.voice.cfg().on) add('tts', 'الصوت العربي', 'علشان التطبيق يكلمك بالعربي', 'ظبّط', TP.voice.hasArabic() || TP.store.get('tp-tts-ok', false));
     return L;
   }
   const pcItems = () => pcAll().filter(i => !i.ok);
@@ -685,7 +685,7 @@
         location.href = setupLink();   // opens the tracker (or downloads it when it isn't there) and links it
       } else if (k === 'tts') {
         try { location.href = 'intent:#Intent;action=com.android.settings.TTS_SETTINGS;end'; } catch (e) { /* */ }
-        setTimeout(() => pcSteps('الصوت العربي', ['في الصفحة اللي اتفتحت: اختار <b>محرك Google</b>', 'دوس ⚙️ جنبه ← <b>تثبيت بيانات الصوت</b>', 'اختار <b>العربية</b> ونزّلها', 'ارجع للتطبيق'], () => render()), 800);
+        setTimeout(() => pcSteps('الصوت العربي', ['في الصفحة اللي اتفتحت: اختار <b>محرك Google</b>', 'دوس ⚙️ جنبه ← <b>تثبيت بيانات الصوت</b>', 'اختار <b>العربية</b> ونزّلها', 'ارجع للتطبيق ودوس <b>خلصت</b>'], () => { TP.store.set('tp-tts-ok', true); render(); }), 800);
       } else if (k === 'trkUp') {
         location.href = APK;
         setTimeout(() => pcSteps('تسطيب برنامج التتبع', ['استنى التحميل يخلص', 'افتح الملف <b>TP-Tracker.apk</b> من الإشعارات', 'لو سألك: اختار <b>الإعدادات</b> ← شغّل <b>السماح من المصدر ده</b>', 'دوس <b>تثبيت</b> أو <b>تحديث</b>', 'افتح البرنامج ووافق على كل الأذونات (الموقع: <b>طول الوقت</b>)']), 1200);
