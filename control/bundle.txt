@@ -29,6 +29,7 @@ views/lines.js
 views/drivers.js
 views/vehicles.js
 views/fleet.js
+views/maintreport.js
 views/migrate.js
 views/prices.js
 views/today.js

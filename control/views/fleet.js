@@ -235,6 +235,8 @@
       }
       const v = { day, by: S.person.name, at: TP.now() }; if (odo !== null) v.odo = odo;
       const upd = { ['maint.' + k]: v, updatedAt: TP.fb.ts() };
+      // (24 Dec) the full history, kept for the maintenance report (maint.* keeps only the last change of each part)
+      upd['mlog.' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)] = Object.assign({ k, n: part.n }, v);
       if (odo !== null && odo > carOdo && day >= (car.odoDay || '')) Object.assign(upd, { odo, odoDay: day });   // the newest reading moves the car's odometer too
       await TP.fb.update('fleet/' + vid, upd);
       TP.audit('fleet.maint', carName(vid), `${part.n} ${odo !== null ? odo + ' كم' : ''} ${day}`);
@@ -359,7 +361,7 @@
           ${list.length ? `<div class="table-wrap"><table class="tbl rep"><thead><tr><th>السواق</th><th>العربية</th><th>الأساسي</th><th>الإضافي</th><th>الخصومات</th><th>الصافي</th><th></th></tr></thead><tbody>${list.map(p => { const n = salOf(p.id); return `<tr><td>${U.who(p.name, esc(p.code || ''))}</td><td>${esc(vehicleOf(p.vehicleId).plate || '—')}</td><td class="num">${esc(money(n.base))}</td><td class="num">${esc(money(n.extra))}</td><td class="num">${esc(money(n.ded))}</td><td class="num"><b>${esc(money(n.net))}</b></td>
             <td class="acts"><button class="btn btn-ghost btn-sm" data-sal="${esc(p.id)}|base">الأساسي</button><button class="btn btn-ghost btn-sm" data-sal="${esc(p.id)}|extra">+ إضافي</button><button class="btn btn-ghost btn-sm" data-sal="${esc(p.id)}|ded">− خصم</button><button class="btn btn-ghost btn-sm" data-sald="${esc(p.id)}">التفاصيل</button></td></tr>`; }).join('')}</tbody></table></div>` : U.empty('مفيش سواقين سياحة أو سواقين على عربيات أمر الشغل.')}`;
       } else if (state.tab === 'maint') {
-        body = `<div class="toolbar"><p class="muted small grow">التنبيه بيوصل للسواق ومدير المطارات والمدير العام قبل الميعاد بـ ${FL().SOON_KM} كم وعند الميعاد.</p>${S.can('settings.edit') ? `<button class="btn btn-ghost" id="mPlan">${TP.icon('settings', 18)}جدول الكيلومترات</button>` : ''}<button class="btn btn-primary" id="dlMaint">${TP.icon('file', 18)}تنزيل التقرير</button></div>`
+        body = `<div class="toolbar"><button class="btn btn-primary btn-sm" type="button" id="mRep">📄 تقرير الصيانة</button><p class="muted small grow">التنبيه بيوصل للسواق ومدير المطارات والمدير العام قبل الميعاد بـ ${FL().SOON_KM} كم وعند الميعاد.</p>${S.can('settings.edit') ? `<button class="btn btn-ghost" id="mPlan">${TP.icon('settings', 18)}جدول الكيلومترات</button>` : ''}<button class="btn btn-primary" id="dlMaint">${TP.icon('file', 18)}تنزيل التقرير</button></div>`
           + (cars().filter(c => c.model).map(c => `<section class="card" style="margin-bottom:12px"><div class="card-head"><h3>${esc(carName(c.id))}</h3><span class="muted small">العداد ${c.odo ? esc(km(c.odo)) : '—'} كم${c.odoDay ? ' · ' + esc(c.odoDay) : ''}</span></div>${odoAge(c) > 7 ? `<p class="small" style="margin:-4px 0 8px;color:var(--danger)">⚠️ العداد ده آخر تحديث له من ${odoAge(c)} يوم — "الباقي" الحقيقي أقل من المكتوب. حدّث العداد من "إعداد" في العربيات، أو خلّي السواق يسجّل أمر الشغل.</p>` : ''}
             <div class="table-wrap"><table class="tbl"><thead><tr><th>القطعة</th><th>آخر تغيير</th><th>الجاي</th><th>الباقي</th><th>الحالة</th><th></th></tr></thead><tbody>${maintOf(c).map(r => { const sg = FL().STAGE[r.stage] || ['', 'st-off']; return `<tr><td><b>${esc(r.n)}</b>${r.note ? `<div class="muted small">${esc(r.note)}</div>` : ''}</td><td>${r.last ? `${r.last.odo !== undefined ? esc(km(r.last.odo)) + ' كم · ' : ''}${esc(r.last.day || '')}` : '<span class="muted">—</span>'}</td><td>${r.next ? esc(km(r.next)) + ' كم' : r.nextDay ? esc(r.nextDay) : '—'}</td><td class="num" style="white-space:nowrap">${leftTxt(r)}</td><td><span class="st ${sg[1]}">${sg[0]}</span></td><td class="acts">${can ? `<button class="btn btn-ghost btn-sm" data-part="${esc(c.id)}|${esc(r.k)}">سجّل تغيير</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div></section>`).join('') || U.empty('حدد جدول الصيانة لكل عربية من "إعداد" في صفحة العربيات.'));
       } else if (state.tab === 'migrate') body = TP.fleetMigrate ? TP.fleetMigrate.html() : '';
@@ -375,6 +377,7 @@
       root.querySelectorAll('[data-rmtrip]').forEach(b => b.onclick = () => { const [v, id] = b.dataset.rmtrip.split('|'); guard(removeTrip(v, id)); });
       root.querySelectorAll('[data-sal]').forEach(b => b.onclick = () => { const [p, k] = b.dataset.sal.split('|'); salaryEdit(p, k); });
       root.querySelectorAll('[data-sald]').forEach(b => b.onclick = () => salaryDetails(b.dataset.sald));
+      { const r = root.querySelector('#mRep'); if (r) r.onclick = () => TP.maintReport.open({ cars: cars().filter(x => x.model), vehicleOf, driverOf, plan: plan(), maintOf, today: today() }); }
       root.querySelectorAll('[data-part]').forEach(b => b.onclick = () => { const [v, k] = b.dataset.part.split('|'); partDone(v, k); });
       const mp = root.querySelector('#mPlan'); if (mp) mp.onclick = editPlan;
       const dt = root.querySelector('#dlTrips'); if (dt) dt.onclick = tripsReport;
