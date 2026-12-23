@@ -173,7 +173,7 @@
   async function startRec(btn) {
     if (recorder) { recorder.stop(); return; }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true }); try { TP.store.set('tp-mic-ok', true); } catch (e) { /* */ }
       chunks = []; recorder = new MediaRecorder(stream);
       recorder.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
       recorder.onstop = async () => {

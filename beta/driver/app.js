@@ -641,7 +641,7 @@
     add('inst', 'تثبيت البرنامج', 'على الشاشة الرئيسية', 'ثبّت', TP.install ? TP.install.installed() : true);
     add('push', 'التنبيهات', 'علشان منبه الصحيان والمشاوير يوصلك', 'فعّل', push === 'unsupported' ? null : push === 'granted');
     add('gps', 'الموقع (GPS)', 'اختار "سماح"', 'فعّل', st.gps === 'denied' ? false : PC.perm.geolocation ? PC.perm.geolocation === 'granted' : null);
-    add('mic', 'المايك', 'للتدريب و"قول لكريم"', 'فعّل', PC.perm.microphone ? PC.perm.microphone === 'granted' : null);
+    add('mic', 'المايك', 'للتدريب و"قول لكريم"', 'فعّل', PC.perm.microphone === 'denied' ? false : PC.perm.microphone === 'granted' || TP.store.get('tp-mic-ok', false) ? true : PC.perm.microphone ? false : null);
     if (android()) {
       const alive = trk ? !!(trk.ok && (!trk.seen || TP.now() - trk.seen < 36 * 3600000)) : null;
       add('trk', 'برنامج التتبع', 'افتحه ووافق على كل الأذونات', 'افتح', alive);
@@ -679,7 +679,7 @@
         navigator.geolocation.getCurrentPosition(() => { st.gps = 'ok'; render(); }, () => render(), { enableHighAccuracy: true, timeout: 15000 });
       } else if (k === 'mic') {
         if (PC.perm.microphone === 'denied') return pcSteps('افتح المايك', ['دوس على علامة 🔒 أو ⓘ جنب عنوان الموقع فوق', 'اختار <b>الأذونات</b> ← <b>الميكروفون</b>', 'اختار <b>سماح</b>']);
-        try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); m.getTracks().forEach(t => t.stop()); TP.toast('المايك اتفعل ✓'); } catch (e) { TP.toast('دوس "سماح" لما يطلع لك السؤال', 'warn'); }
+        try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); m.getTracks().forEach(t => t.stop()); TP.store.set('tp-mic-ok', true); TP.toast('المايك اتفعل ✓'); } catch (e) { TP.toast('دوس "سماح" لما يطلع لك السؤال', 'warn'); }
         render();
       } else if (k === 'trk') {
         location.href = setupLink();   // opens the tracker (or downloads it when it isn't there) and links it

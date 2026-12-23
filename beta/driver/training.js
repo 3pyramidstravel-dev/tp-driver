@@ -253,7 +253,7 @@
     try {
       if (navigator.permissions && navigator.permissions.query) { const q = await navigator.permissions.query({ name: 'microphone' }).catch(() => null); if (q && q.state === 'granted') return 'ok'; if (q && q.state === 'denied') return 'blocked'; }
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'ok';
-      const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); return 'ok';
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); try { TP.store.set('tp-mic-ok', true); } catch (e) { /* */ } return 'ok';
     } catch (e) { return e && (e.name === 'NotAllowedError' || e.name === 'SecurityError') ? 'blocked' : 'nomic'; }
   }
   const MIC_STEPS = 'المايك مقفول للتطبيق. افتحه كده: ١) اضغط على القفل 🔒 جنب اللينك فوق (أو ⋮ ← معلومات الموقع) ٢) الأذونات ← الميكروفون ٣) اختار «سماح» ٤) ارجع واضغط Say it to Karim تاني. مفيش حاجة اتحسبت.';
