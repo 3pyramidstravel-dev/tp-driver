@@ -173,6 +173,37 @@
     try { await TP.fb.set('public/custmsg', { nearOn: !on, at: TP.now() }); cm.doc = { nearOn: !on }; TP.toast(on ? 'الرسالة اتوقفت' : 'الرسالة اشتغلت'); TP.rerender(); }
     catch (e) { TP.toast('مقدرتش أغيّر — محتاج صلاحية الإعدادات', 'warn'); }
   }
+  // (23 Dec) weather warning by hand: when the management knows better than the forecast (the cloud alarm keeps it and sends it)
+  const WXK = { fog: ['شبورة كثيفة', ['اتحرك بدري 20 دقيقة', 'نور الشبورة والإضاءة المنخفضة', 'ممنوع التخطي على الطريق السريع', 'سرعة لا تزيد عن 60 كم/س']],
+    rain: ['أمطار', ['اتحرك بدري 30 دقيقة', 'سرعة أقل ومسافة أمان ضعف', 'شغّل المساحات والإضاءة', 'لو الطريق غرقان بلّغ الإدارة فوراً']],
+    dust: ['عاصفة ترابية', ['اقفل الشبابيك وشغّل تكييف داخلي', 'الإضاءة شغالة طول الطريق', 'خلي بالك من الأشجار واللافتات', 'الضيوف: طمّنهم وخليهم في العربية']] };
+  function wxHtml() {
+    if (!(TP.session && TP.session.can && TP.session.can('settings.edit'))) return '';
+    const cur = TP.wx && TP.wx.current();
+    return `<section class="card"><div class="card-head"><h3>🌫️ تحذير الطقس</h3></div>
+      <p class="small muted">${cur ? `ظاهر دلوقتي: ${cur.title}` : 'السيستم بيشيّك على الطقس لوحده كل مسا. لو انت عارف إن فيه شبورة أو مطر، انشر التحذير بنفسك:'}</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <select class="input" id="wxK" style="flex:1;min-width:120px"><option value="fog">شبورة</option><option value="rain">مطر</option><option value="dust">عاصفة ترابية</option></select>
+        <select class="input" id="wxL" style="flex:1;min-width:120px"><option value="1">درجة أولى</option><option value="2">درجة تانية</option></select>
+        <select class="input" id="wxD" style="flex:1;min-width:120px"><option value="t">بكره الصبح</option><option value="n">النهارده</option></select>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn btn-primary" type="button" id="wxGo">انشر التحذير لكل السواقين والمصانع</button>${cur ? '<button class="btn" type="button" id="wxOff">شيل التحذير</button>' : ''}</div></section>`;
+  }
+  function wxBind(root) {
+    const go = root.querySelector('#wxGo'); if (!go) return;
+    const day = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+    go.onclick = async () => {
+      const k = root.querySelector('#wxK').value, lv = Number(root.querySelector('#wxL').value), tmr = root.querySelector('#wxD').value === 't';
+      if (!confirm('تنشر تحذير ' + WXK[k][0] + ' لكل السواقين والإدارة والمصانع؟ هيوصلهم إشعار.')) return;
+      try {
+        await TP.fb.set('public/weather', { day: day(TP.now() + (tmr ? 864e5 : 0)), kind: k, level: lv, manual: true, at: TP.now(), sent: [], am: [], am4: !tmr,
+          title: WXK[k][0] + (tmr ? ' بكره الصبح' : ' النهارده'), sub: 'تحذير من إدارة ثري بيراميدز', tips: WXK[k][1] });
+        TP.toast('التحذير اتنشر ✓ — الإشعارات بتتبعت خلال دقايق'); TP.rerender();
+      } catch (e) { TP.toast('مقدرتش أنشر — محتاج صلاحية الإعدادات', 'warn'); }
+    };
+    const off = root.querySelector('#wxOff');
+    if (off) off.onclick = async () => { try { await TP.fb.set('public/weather', { level: 0, manual: true, at: TP.now() }, true); TP.toast('التحذير اتشال'); TP.rerender(); } catch (e) { TP.toast('مقدرتش', 'warn'); } };
+  }
   TP.views.settings = {
     deps: ['settings'],
     render(root) {
@@ -191,7 +222,7 @@
         </section>
         <div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary btn-lg" id="saveS">${TP.icon('check', 18)}حفظ الإعدادات</button></div>`;
       root.querySelector('#saveS').onclick = () => save().catch(e => TP.toast(TP.errorText(e), 'warn'));
-      loadCm(); root.insertAdjacentHTML('afterbegin', cmHtml()); { const b = root.querySelector('#cmSwitch'); if (b) b.onclick = toggleCm; }
+      loadCm(); if (TP.wx) TP.wx.watch(TP.rerender); root.insertAdjacentHTML('afterbegin', wxHtml() + cmHtml()); wxBind(root); { const b = root.querySelector('#cmSwitch'); if (b) b.onclick = toggleCm; }
       loadMeet();
       root.insertAdjacentHTML('beforeend', meetHtml());
       root.querySelectorAll('[data-meetph]').forEach(i => i.onchange = async () => {

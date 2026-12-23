@@ -13,6 +13,7 @@
   function current() {
     if (!W || !W.level || !W.kind || !BG[W.kind]) return null;
     const now = Date.now(), h = hour(), today = dayKey(now), tomorrow = dayKey(now + 86400000);
+    if (W.manual && (W.day === today || W.day === tomorrow)) return W;   // published by hand: shown at once
     if (W.day === tomorrow && h >= 18) return W;
     if (W.day === today && h < 11) return W;
     return null;
