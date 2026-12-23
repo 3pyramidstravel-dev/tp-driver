@@ -1042,17 +1042,17 @@ async function weatherLook(ctx, day) {
     ctx.f(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&hourly=dust`).then(r => r.json()).catch(() => null)
   ]);
   const A = [].concat(a), B = b ? [].concat(b) : [];
-  let vis = 99999, rain = 0, gust = 0, dust = 0;
+  let vis = 99999, rain = 0, gust = 0, dust = 0, fogCode = 0;
   A.forEach(loc => (loc.hourly.time || []).forEach((t, i) => {
     if (t.slice(0, 10) !== day) return;
     const h = Number(t.slice(11, 13));
-    if (h >= 4 && h <= 10) { vis = Math.min(vis, Number(loc.hourly.visibility[i] ?? 99999)); rain = Math.max(rain, Number(loc.hourly.precipitation[i] || 0)); }
+    if (h >= 3 && h <= 10) { vis = Math.min(vis, Number(loc.hourly.visibility[i] ?? 99999)); rain = Math.max(rain, Number(loc.hourly.precipitation[i] || 0)); if ([45, 48].includes(Number((loc.hourly.weather_code || [])[i]))) fogCode++; }
     if (h >= 5 && h <= 18) gust = Math.max(gust, Number(loc.hourly.wind_gusts_10m[i] || 0));
   }));
   B.forEach(loc => (loc.hourly.time || []).forEach((t, i) => { const h = Number(t.slice(11, 13)); if (t.slice(0, 10) === day && h >= 5 && h <= 18) dust = Math.max(dust, Number(loc.hourly.dust[i] || 0)); }));
   const c = [
     { kind: 'rain', level: rain >= 4 ? 2 : rain >= 0.5 ? 1 : 0, title: rain >= 4 ? 'أمطار غزيرة بكره الصبح' : 'أمطار بكره الصبح', sub: `حتى ${Math.round(rain * 10) / 10} مم/ساعة · 4:00 – 10:00 ص` },
-    { kind: 'fog', level: vis < 200 ? 2 : vis < 1000 ? 1 : 0, title: 'شبورة كثيفة بكره الصبح', sub: `الرؤية حوالي ${Math.round(vis / 50) * 50} متر · 4:00 – 10:00 ص` },
+    { kind: 'fog', level: vis < 200 || fogCode >= 3 ? 2 : vis < 1000 || fogCode ? 1 : 0, title: 'شبورة كثيفة بكره الصبح', sub: vis < 5000 ? `الرؤية حوالي ${Math.round(vis / 50) * 50} متر · 3:00 – 10:00 ص` : 'شبورة مائية على الطرق السريعة · 3:00 – 10:00 ص' },
     { kind: 'dust', level: dust >= 600 || (dust >= 250 && gust >= 55) ? 2 : dust >= 250 || gust >= 60 ? 1 : 0, title: 'عاصفة ترابية بكره', sub: `رياح حتى ${Math.round(gust)} كم/س · 5:00 ص – 6:00 م` }
   ].sort((x, y) => y.level - x.level)[0];
   return { day, kind: c.kind, level: c.level, title: c.title, sub: c.sub, tips: WX_TIPS[c.kind], vis: Math.round(vis), rain, gust: Math.round(gust), dust: Math.round(dust) };
@@ -1729,8 +1729,8 @@ export async function run(env, now, f) {
   if (FC && !ctx.full && ctx.calls <= REQ_LIMIT - 14 && minute % 5 === 3) {
     try { await fleetAlerts(ctx); } catch (e) { ctx.log.push('fleet: ' + e.message); }
   }
-  // 6b) weather warning: 18:00–19:59 the night before, 04:00–04:59 the reminder (every 2 minutes until everyone has it)
-  { const h = cairoHour(now); if (!ctx.full && ctx.calls <= REQ_LIMIT - 14 && minute % 2 === 1 && (h === 18 || h === 19 || h === 4)) { try { await weatherJob(ctx, now, h); } catch (e) { ctx.log.push('weather: ' + e.message); } } }
+  // 6b) weather warning: from 18:00 the night before (until midnight, so a late start still catches up), 04:00–04:59 the reminder (every 2 minutes until everyone has it)
+  { const h = cairoHour(now); if (!ctx.full && ctx.calls <= REQ_LIMIT - 14 && minute % 2 === 1 && (h >= 18 || h === 4)) { try { await weatherJob(ctx, now, h); } catch (e) { ctx.log.push('weather: ' + e.message); } } }
   // 7) keeping 3 months: at night, every 10 minutes until the old months are gone (only if switched on)
   const hr = cairoHour(now);
   if (!ctx.full && ctx.calls <= REQ_LIMIT - 16 && minute % 10 === 7 && hr >= 1 && hr < 5) {
