@@ -21,13 +21,17 @@
   }
   const card = (i, open) => {
     const line = TP.q.line(i.lineId), loc = isFinite(i.lat) ? { lat: i.lat, lng: i.lng } : null;
+    const who = TP.q.person(i.driverId) || {}, veh = TP.q.vehicle(who.vehicleId) || {};
+    const dName = i.driverName || who.name || '—', dCode = who.code ? who.code + ' · ' : '', phone = i.phone || who.phone || '';
+    const car = [veh.model, veh.plate].filter(Boolean).join(' — ');
     return `<div class="request-card ${open && i.kind === 'sos' ? 'sos' : ''}" style="${open ? '' : 'border-color:var(--line);box-shadow:none'}">
       <span class="st ${open ? (i.kind === 'sos' ? 'st-danger' : 'st-warn') : 'st-ok'}">${esc(O.incidentName(i.kind))}</span>
-      <div class="grow"><b>${esc(i.driverName || '—')}</b>${line ? ` <span class="muted small">— ${esc(line.name)}</span>` : ''}
+      <div class="grow"><b>${esc(dCode + dName)}</b>${line ? ` <span class="muted small">— ${esc(line.name)}</span>` : ''}
+        ${car ? `<div class="small" style="margin-top:2px">🚗 ${esc(car)}</div>` : ''}
         <div class="small muted">${esc(TP.fmtDateTime(i.at))} · ${esc(TP.ago(i.at))}</div>
         ${i.note ? `<div class="small" style="margin-top:4px">${esc(i.note)}</div>` : ''}
         ${!open && i.handlerNote ? `<div class="small" style="margin-top:4px;color:var(--ok)">${esc(i.handledBy || '')}: ${esc(i.handlerNote)}</div>` : ''}</div>
-      ${i.phone ? `<a class="btn btn-ghost btn-sm" href="tel:${esc(i.phone)}">${TP.icon('phone', 16)}${esc(i.phone)}</a>` : ''}
+      ${phone ? `<a class="btn btn-ghost btn-sm" href="tel:${esc(phone)}">${TP.icon('phone', 16)}${esc(phone)}</a>` : ''}
       ${loc ? U.mapLink(loc, 'مكانه') : '<span class="muted small">بدون موقع</span>'}
       ${open ? `<button class="btn btn-primary btn-sm" data-handle="${esc(i.id)}">${TP.icon('check', 16)}اتعاملت معاه</button>` : ''}</div>`;
   };
