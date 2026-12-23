@@ -637,7 +637,6 @@
     if (PC.perm.microphone && PC.perm.microphone !== 'granted') out.push({ k: 'mic', t: 'المايك', d: 'للتدريب و"قول لكريم"', b: 'فعّل' });
     if (android() && (!trk || !trk.ok || !trk.ver || trk.ver < TRK_MIN)) out.push({ k: 'trk', t: 'برنامج التتبع', d: trk && trk.ok ? 'فيه نسخة جديدة — حدّثه' : 'نزّله وافتحه مرة', b: trk && trk.ok ? 'حدّث' : 'نزّل' });
     if (TP.loud && !TP.loud.done()) out.push({ k: 'loud', t: 'صوت التنبيه العالي', d: 'يرن زي المنبه', b: 'ظبّط' });
-    if (android() && !TP.store.get('tp-battery', false)) out.push({ k: 'bat', t: 'البطارية', d: 'علشان التنبيه يوصل والموبايل مقفول', b: 'ظبّط' });
     if (TP.install && !TP.install.installed()) out.push({ k: 'inst', t: 'تثبيت البرنامج', d: 'على الشاشة الرئيسية', b: 'ثبّت' });
     return out;
   }
