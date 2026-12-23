@@ -60,6 +60,7 @@
       if (seesMoney()) on(TP.fb.onCol('missionDriver', { where: [['driverId', '==', me()], ['month', '==', m]] }, l => { l.forEach(x => { st.missionPay[x.id] = x.amount; }); queue(); }, warn('missionDriver')));
     });
     on(TP.fb.onCol('dayOff', { where: [['day', '>=', today]] }, l => { st.dayOff = l; queue(); }, warn('dayOff')));
+    pcQuery();
     st.acks = {};
     [today, O.addDays(today, 1)].forEach(d => on(TP.fb.onCol('wakeAcks', { where: [['driverId', '==', me()], ['day', '==', d]] }, l => { st.acks[d] = l[0] || null; queue(); }, warn('wakeAcks'))));
     on(TP.fb.onCol('watch', { where: [['driverId', '==', me()], ['state', '==', 'asked']] }, l => { st.watchAsk = l; checkWatch(); }, warn('watch')));
@@ -619,16 +620,69 @@
   const mapLink = (loc, label) => { const u = TP.mapsUrl(loc); return u ? `<a class="link" href="${esc(u)}" target="_blank" rel="noopener">${TP.icon('pin', 15)}${esc(label || 'الخريطة')}</a>` : ''; };
   const distSpan = loc => loc && isFinite(loc.lat) ? `<span data-dist="${loc.lat},${loc.lng}"></span>` : '';
 
+  /* ---------- (23 Dec) "جهّز موبايلك": one red card with every missing phone permission or setting, each with its own button ---------- */
+  const PC = { perm: {}, sent: '' };
+  const android = () => /Android/i.test(navigator.userAgent || '');
+  function pcQuery() {
+    if (!navigator.permissions || !navigator.permissions.query) return;
+    ['geolocation', 'microphone'].forEach(n => navigator.permissions.query({ name: n }).then(r => {
+      const up = () => { if (PC.perm[n] !== r.state) { PC.perm[n] = r.state; if (S.ready) render(); } };
+      up(); r.onchange = up;
+    }).catch(() => {}));
+  }
+  function pcItems() {
+    const out = [], push = TP.push.state();
+    if (push !== 'granted' && push !== 'unsupported') out.push({ k: 'push', t: 'التنبيهات', d: 'علشان منبه الصحيان والمشاوير يوصلك', b: 'فعّل' });
+    if (st.gps === 'denied' || (PC.perm.geolocation && PC.perm.geolocation !== 'granted')) out.push({ k: 'gps', t: 'الموقع (GPS)', d: 'اختار "سماح"', b: 'فعّل' });
+    if (PC.perm.microphone && PC.perm.microphone !== 'granted') out.push({ k: 'mic', t: 'المايك', d: 'للتدريب و"قول لكريم"', b: 'فعّل' });
+    if (android() && (!trk || !trk.ok || !trk.ver || trk.ver < TRK_MIN)) out.push({ k: 'trk', t: 'برنامج التتبع', d: trk && trk.ok ? 'فيه نسخة جديدة — حدّثه' : 'نزّله وافتحه مرة', b: trk && trk.ok ? 'حدّث' : 'نزّل' });
+    if (TP.loud && !TP.loud.done()) out.push({ k: 'loud', t: 'صوت التنبيه العالي', d: 'يرن زي المنبه', b: 'ظبّط' });
+    if (android() && !TP.store.get('tp-battery', false)) out.push({ k: 'bat', t: 'البطارية', d: 'علشان التنبيه يوصل والموبايل مقفول', b: 'ظبّط' });
+    if (TP.install && !TP.install.installed()) out.push({ k: 'inst', t: 'تثبيت البرنامج', d: 'على الشاشة الرئيسية', b: 'ثبّت' });
+    return out;
+  }
+  function phoneCard() {
+    const items = pcItems();
+    // management sees what is missing on each driver's phone (devices/{uid}.permsOk)
+    const sig = items.map(i => i.k).join(',');
+    if (sig !== PC.sent && TP.fb.user()) { PC.sent = sig; TP.fb.update('devices/' + TP.fb.user().uid, { permsOk: { missing: items.map(i => i.k), at: TP.now() } }).catch(() => {}); }
+    if (!items.length) return '';
+    return `<section class="card" style="border:2px solid var(--danger);background:#fff1ef">
+      <div class="wake-row"><span style="font-size:26px">📱</span><div style="flex:1"><b style="color:var(--danger)">جهّز موبايلك — ناقص ${items.length}</b><div class="small muted">دوس على كل زرار ووافق على اللي يطلع لك</div></div></div>
+      ${items.map(i => `<div class="wake-row" style="margin-top:8px;border-top:1px solid #f3d3cf;padding-top:8px"><span>⚠️</span><div style="flex:1"><b>${i.t}</b><div class="small muted">${i.d}</div></div><button type="button" class="btn btn-primary btn-sm" data-pc="${i.k}">${i.b}</button></div>`).join('')}
+    </section>`;
+  }
+  const pcSteps = (title, steps, done) => TP.openModal(title, `<ol class="modal-text" style="padding-inline-start:20px;line-height:2">${steps.map(s => `<li>${s}</li>`).join('')}</ol>`, done || null, done ? { saveLabel: 'خلصت ✓' } : { noSave: true });
+  function pcBind(root) {
+    root.querySelectorAll('[data-pc]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.pc;
+      if (k === 'push') {
+        if (TP.push.state() === 'denied') return pcSteps('افتح التنبيهات', ['دوس على علامة 🔒 أو ⓘ جنب عنوان الموقع فوق', 'اختار <b>الأذونات</b> ← <b>الإشعارات</b>', 'اختار <b>سماح</b>', 'ارجع للبرنامج']);
+        const ok = await TP.push.enable(); TP.toast(ok ? 'التنبيهات اتفعلت ✓' : 'دوس "سماح" لما يطلع لك السؤال', ok ? '' : 'warn'); render();
+      } else if (k === 'gps') {
+        if (PC.perm.geolocation === 'denied' || st.gps === 'denied') return pcSteps('افتح الموقع', ['دوس على علامة 🔒 أو ⓘ جنب عنوان الموقع فوق', 'اختار <b>الأذونات</b> ← <b>الموقع</b>', 'اختار <b>سماح</b>', 'وتأكد إن الـ GPS شغال في الموبايل']);
+        navigator.geolocation.getCurrentPosition(() => { st.gps = 'ok'; render(); }, () => render(), { enableHighAccuracy: true, timeout: 15000 });
+      } else if (k === 'mic') {
+        if (PC.perm.microphone === 'denied') return pcSteps('افتح المايك', ['دوس على علامة 🔒 أو ⓘ جنب عنوان الموقع فوق', 'اختار <b>الأذونات</b> ← <b>الميكروفون</b>', 'اختار <b>سماح</b>']);
+        try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); m.getTracks().forEach(t => t.stop()); TP.toast('المايك اتفعل ✓'); } catch (e) { TP.toast('دوس "سماح" لما يطلع لك السؤال', 'warn'); }
+        render();
+      } else if (k === 'trk') {
+        location.href = APK;
+        setTimeout(() => pcSteps('تسطيب برنامج التتبع', ['استنى التحميل يخلص', 'افتح الملف <b>TP-Tracker.apk</b> من الإشعارات', 'لو سألك: اختار <b>الإعدادات</b> ← شغّل <b>السماح من المصدر ده</b>', 'دوس <b>تثبيت</b> أو <b>تحديث</b>', 'افتح البرنامج ووافق على كل الأذونات (الموقع: <b>طول الوقت</b>)']), 1200);
+      } else if (k === 'loud') TP.loud.guide();
+      else if (k === 'bat') pcSteps('البطارية', ['افتح <b>الإعدادات</b> في الموبايل', 'ادخل <b>التطبيقات</b> ← <b>Chrome</b> ← <b>البطارية</b>', 'اختار <b>غير مقيّد</b>', 'كرّر نفس الخطوات لبرنامج <b>TP Tracker</b>'], () => { TP.store.set('tp-battery', true); render(); });
+      else if (k === 'inst') { await TP.install.prompt(); render(); }
+    });
+  }
   function renderToday() {
     const root = TP.$('#tab-today'), entries = todayEntries(), today = TP.dayKey(TP.now());
     let html = '';
+    html += phoneCard();
     if (st.gps === 'denied') html += `<div class="banner danger">${TP.icon('pin')}<span>الموقع مقفول. افتحه من إعدادات الموبايل للمتصفح ده، علشان التسجيل التلقائي وعلشان الإدارة تعرف إنك وصلت.</span></div>`;
     if (st.myIncidents.length) html += `<div class="banner danger">${TP.icon('bell')}<span>بلاغك وصل للإدارة (${esc(O.incidentName(st.myIncidents[0].kind))}) — هيكلموك حالاً.</span></div>`;
     if (TP.dvCar) html += TP.dvCar.custodyBanner();
     // step 1 of the phone setup: install the app (keeps the sign-in and the alarms), then the notifications in the wake card
-    if (TP.install) html += TP.install.bar({ dismiss: false, text: 'ثبّت البرنامج على الموبايل — علشان منبه الصحيان يوصلك وميخرجش منك' });
     html += S.googleBar({ dismiss: false });
-    if (TP.loud) html += TP.loud.bar({ dismiss: false, text: 'خلّي منبه الصحيان والمشاوير يرن بصوت عالي زي المنبه — مرة واحدة' });
     html += wakeCard();
     if (TP.dvKarim && TP.dvKarim.available()) html += `<section class="glass card"><b>🤖 كريم:</b> ${new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير'} يا كابتن ${esc((S.person.name || '').split(' ')[0])}، أنا معاك أي وقت، ومتابع رحلتك لحظة بلحظة علشان أساعدك.<div style="margin-top:8px"><button type="button" class="btn btn-primary" data-talkk>💬 اضغط هنا وكلّمني</button></div></section>`;
     // tourism / trips drivers: make the new-trip notification ring like a call (one-time phone setting)
@@ -656,6 +710,7 @@
     if (TP.install) TP.install.bind(root);
     if (TP.loud) TP.loud.bind(root);
     S.googleBind(root);
+    pcBind(root);
     const wp = root.querySelector('#wPush'); if (wp) wp.onclick = () => TP.push.enable().then(ok => { TP.toast(ok ? 'التنبيهات اتفعلت ✓' : TP.i18n.t('ar', 'pushFail'), ok ? '' : 'warn', ok ? 0 : 15000); render(); });
   }
 
@@ -963,7 +1018,7 @@
   }
   function wakeCard() {
     const w = myWake(), push = TP.push.state();
-    const pushHtml = push === 'granted' ? '' : push === 'denied'
+    const pushHtml = push === 'granted' || true ? '' : push === 'denied'
       ? `<div class="banner danger">${TP.icon('bell')}<span>التنبيهات مقفولة — افتحها من إعدادات المتصفح لموقعنا، علشان المنبه يوصلك والموبايل مقفول.</span></div>`
       : push === 'unsupported' ? `<div class="banner warn">${TP.icon('bell')}<span>المتصفح ده مش بيدعم التنبيهات — افتح التطبيق من Chrome.</span></div>`
         : `<div class="banner warn">${TP.icon('bell')}<span style="flex:1">فعّل التنبيهات علشان منبه الصحيان يوصلك</span><button type="button" class="btn btn-primary btn-sm" id="wPush">فعّل</button></div>`;
