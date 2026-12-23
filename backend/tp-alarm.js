@@ -1025,6 +1025,60 @@ async function tell(ctx, pids, staffLink, msg) {
   }
   return true;
 }
+
+/* ---------- (23 Dec) weather warning: the night before (18:00 Cairo) + a 4 am reminder — free Open-Meteo, no key ----------
+   public/weather = { day, kind: fog|rain|dust, level: 0|1|2, title, sub, tips[], at, sent: [pids], am: [pids] } */
+const WX_PTS = [[30.29, 31.74], [30.05, 31.24], [30.13, 31.40]];   // 10th of Ramadan, Cairo, the Suez road / Obour
+const WX_TIPS = {
+  fog: ['اتحرك بدري 20 دقيقة', 'نور الشبورة والإضاءة المنخفضة', 'ممنوع التخطي على الطريق السريع', 'سرعة لا تزيد عن 60 كم/س'],
+  rain: ['اتحرك بدري 30 دقيقة', 'سرعة أقل ومسافة أمان ضعف', 'شغّل المساحات والإضاءة', 'لو الطريق غرقان بلّغ الإدارة فوراً'],
+  dust: ['اقفل الشبابيك وشغّل تكييف داخلي', 'الإضاءة شغالة طول الطريق', 'خلي بالك من الأشجار واللافتات', 'الضيوف: طمّنهم وخليهم في العربية']
+};
+async function weatherLook(ctx, day) {
+  const la = WX_PTS.map(p => p[0]).join(','), lo = WX_PTS.map(p => p[1]).join(',');
+  const q = `latitude=${la}&longitude=${lo}&timezone=Africa%2FCairo&forecast_days=3`;
+  const [a, b] = await Promise.all([
+    ctx.f(`https://api.open-meteo.com/v1/forecast?${q}&hourly=visibility,precipitation,wind_gusts_10m,weather_code`).then(r => r.json()),
+    ctx.f(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&hourly=dust`).then(r => r.json()).catch(() => null)
+  ]);
+  const A = [].concat(a), B = b ? [].concat(b) : [];
+  let vis = 99999, rain = 0, gust = 0, dust = 0;
+  A.forEach(loc => (loc.hourly.time || []).forEach((t, i) => {
+    if (t.slice(0, 10) !== day) return;
+    const h = Number(t.slice(11, 13));
+    if (h >= 4 && h <= 10) { vis = Math.min(vis, Number(loc.hourly.visibility[i] ?? 99999)); rain = Math.max(rain, Number(loc.hourly.precipitation[i] || 0)); }
+    if (h >= 5 && h <= 18) gust = Math.max(gust, Number(loc.hourly.wind_gusts_10m[i] || 0));
+  }));
+  B.forEach(loc => (loc.hourly.time || []).forEach((t, i) => { const h = Number(t.slice(11, 13)); if (t.slice(0, 10) === day && h >= 5 && h <= 18) dust = Math.max(dust, Number(loc.hourly.dust[i] || 0)); }));
+  const c = [
+    { kind: 'rain', level: rain >= 4 ? 2 : rain >= 0.5 ? 1 : 0, title: rain >= 4 ? 'أمطار غزيرة بكره الصبح' : 'أمطار بكره الصبح', sub: `حتى ${Math.round(rain * 10) / 10} مم/ساعة · 4:00 – 10:00 ص` },
+    { kind: 'fog', level: vis < 200 ? 2 : vis < 1000 ? 1 : 0, title: 'شبورة كثيفة بكره الصبح', sub: `الرؤية حوالي ${Math.round(vis / 50) * 50} متر · 4:00 – 10:00 ص` },
+    { kind: 'dust', level: dust >= 600 || (dust >= 250 && gust >= 55) ? 2 : dust >= 250 || gust >= 60 ? 1 : 0, title: 'عاصفة ترابية بكره', sub: `رياح حتى ${Math.round(gust)} كم/س · 5:00 ص – 6:00 م` }
+  ].sort((x, y) => y.level - x.level)[0];
+  return { day, kind: c.kind, level: c.level, title: c.title, sub: c.sub, tips: WX_TIPS[c.kind], vis: Math.round(vis), rain, gust: Math.round(gust), dust: Math.round(dust) };
+}
+async function weatherJob(ctx, now, hr) {
+  const today = W.dayKey(now), tomorrow = W.dayKey(now + 86400000);
+  const day = hr >= 18 ? tomorrow : today, cur = (await getDoc(ctx, 'public/weather').catch(() => null)) || {};
+  let w = cur;
+  if (cur.day !== day || (hr === 4 && !cur.am4)) {
+    const f = await weatherLook(ctx, day);
+    if (day === today) f.title = f.title.replace('بكره', 'النهارده');
+    w = Object.assign({}, f, { at: now, sent: cur.day === day ? (cur.sent || []) : [], am: cur.day === day ? (cur.am || []) : [], am4: hr === 4 });
+    await patch(ctx, 'public/weather', w, Object.keys(w));
+  }
+  if (!w.level) return;
+  // the drivers, the management and the factory accounts — a few each minute until all have it
+  const R = await recipients(ctx), key = hr >= 18 ? 'sent' : 'am', done = new Set(w[key] || []);
+  const who = R.people.filter(p => p.type === 'driver' || p.type === 'hr' || (p.type === 'staff' && ((p.perms || []).includes('all') || ['operations', 'gm', 'chairman', 'airports'].includes(p.role))));
+  const title = (w.level === 2 ? '🔴 تحذير: ' : '🟠 تنبيه: ') + w.title;
+  for (const p of who) {
+    if (done.has(p.id) || ctx.full || ctx.calls > REQ_LIMIT - RESERVE - 3) break;
+    const ok = await tell(ctx, [p.id], 'control/', { type: 'weather', tag: 'wx-' + day, title, body: (p.type === 'driver' ? w.tips[0] + ' — ' : '') + w.sub });
+    if (!ok) break; done.add(p.id);
+  }
+  await patch(ctx, 'public/weather', { [key]: [...done] }, [key]);
+}
 async function fleetAlerts(ctx) {
   const cars = await query(ctx, 'fleet', ['on', 'custody', 'fuel', 'odo', 'model', 'maint', 'alert']);
   if (!cars.length) return;
@@ -1675,6 +1729,8 @@ export async function run(env, now, f) {
   if (FC && !ctx.full && ctx.calls <= REQ_LIMIT - 14 && minute % 5 === 3) {
     try { await fleetAlerts(ctx); } catch (e) { ctx.log.push('fleet: ' + e.message); }
   }
+  // 6b) weather warning: 18:00–19:59 the night before, 04:00–04:59 the reminder (every 2 minutes until everyone has it)
+  { const h = cairoHour(now); if (!ctx.full && ctx.calls <= REQ_LIMIT - 14 && minute % 2 === 1 && (h === 18 || h === 19 || h === 4)) { try { await weatherJob(ctx, now, h); } catch (e) { ctx.log.push('weather: ' + e.message); } } }
   // 7) keeping 3 months: at night, every 10 minutes until the old months are gone (only if switched on)
   const hr = cairoHour(now);
   if (!ctx.full && ctx.calls <= REQ_LIMIT - 16 && minute % 10 === 7 && hr >= 1 && hr < 5) {

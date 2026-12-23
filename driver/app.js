@@ -60,7 +60,7 @@
       if (seesMoney()) on(TP.fb.onCol('missionDriver', { where: [['driverId', '==', me()], ['month', '==', m]] }, l => { l.forEach(x => { st.missionPay[x.id] = x.amount; }); queue(); }, warn('missionDriver')));
     });
     on(TP.fb.onCol('dayOff', { where: [['day', '>=', today]] }, l => { st.dayOff = l; queue(); }, warn('dayOff')));
-    pcQuery();
+    pcQuery(); if (TP.wx) TP.wx.watch(queue);
     st.acks = {};
     [today, O.addDays(today, 1)].forEach(d => on(TP.fb.onCol('wakeAcks', { where: [['driverId', '==', me()], ['day', '==', d]] }, l => { st.acks[d] = l[0] || null; queue(); }, warn('wakeAcks'))));
     on(TP.fb.onCol('watch', { where: [['driverId', '==', me()], ['state', '==', 'asked']] }, l => { st.watchAsk = l; checkWatch(); }, warn('watch')));
@@ -712,6 +712,7 @@
     const root = TP.$('#tab-today'), entries = todayEntries(), today = TP.dayKey(TP.now());
     let html = '';
     html += phoneCard(); syncAlarm();
+    if (TP.wx) html += TP.wx.card();
     if (st.gps === 'denied') html += `<div class="banner danger">${TP.icon('pin')}<span>الموقع مقفول. افتحه من إعدادات الموبايل للمتصفح ده، علشان التسجيل التلقائي وعلشان الإدارة تعرف إنك وصلت.</span></div>`;
     if (st.myIncidents.length) html += `<div class="banner danger">${TP.icon('bell')}<span>بلاغك وصل للإدارة (${esc(O.incidentName(st.myIncidents[0].kind))}) — هيكلموك حالاً.</span></div>`;
     if (TP.dvCar) html += TP.dvCar.custodyBanner();
@@ -727,6 +728,7 @@
     }
     entries.forEach(en => { html += lineCard(en, today); });
     root.innerHTML = html;
+    if (TP.wx) TP.wx.play(root);
     root.querySelectorAll('[data-talkk]').forEach(b => b.onclick = () => { const k = TP.$('.dv-nav [data-tab="karim"]'); if (k) k.click(); });
     root.querySelectorAll('[data-press]').forEach(b => b.onclick = () => {
       const [lid, day, key] = b.dataset.press.split('|');

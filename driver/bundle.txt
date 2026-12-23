@@ -16,6 +16,7 @@
 ../shared/fb.js
 ../shared/install.js
 ../shared/loud.js
+../shared/weatherfx.js
 ../shared/session.js
 fleet.js
 ../shared/training-content.js

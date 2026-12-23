@@ -55,7 +55,8 @@
       ].filter(s => S.can(s[3]));
       const pendingSetup = setupSteps.filter(s => !s[0]);
 
-      root.innerHTML = `
+      if (TP.wx) TP.wx.watch(TP.rerender);
+      root.innerHTML = `${TP.wx ? TP.wx.card({ en: true }) : ''}
         ${TP.needsPin(S.perms) && p.pinIsDefault ? `<div class="banner warn">${TP.icon('lock')}<span class="grow">رقمك السري لسه 1234 — غيّره من صفحة حسابي.</span><a class="btn btn-ghost btn-sm" href="#/account">غيّره دلوقتي</a></div>` : ''}
         ${waiting.length && S.can('devices.manage') ? `<div class="banner danger">${TP.icon('device')}<span class="grow">${waiting.length} جهاز مستني موافقتك عشان يدخل.</span><a class="btn btn-primary btn-sm" href="#/devices">راجع الطلبات</a></div>` : ''}
         ${usageCard()}
@@ -81,6 +82,7 @@
             return links.length ? `<section class="card"><div class="card-head"><h3>اختصارات</h3></div>${links.map(([h, l, n]) => `<a href="${h}" style="display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);text-decoration:none;color:inherit;font-weight:800"><span>${esc(l)}</span>${n ? `<b class="badge">${n}</b>` : ''}</a>`).join('')}</section>` : '';
           })()}
         </div>`;
+      if (TP.wx) TP.wx.play(root);
     }
   };
 })(window.TP = window.TP || {});
