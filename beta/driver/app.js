@@ -634,31 +634,36 @@
     const t = TP.dayKey(TP.now());
     [t, O.addDays(t, 1)].forEach(day => TP.fb.set('wake/' + day, { rebuildDriver: true, day }, true).catch(() => {}));
   }
-  function pcItems() {
-    const out = [], push = TP.push.state();
-    if (push !== 'granted' && push !== 'unsupported') out.push({ k: 'push', t: 'التنبيهات', d: 'علشان منبه الصحيان والمشاوير يوصلك', b: 'فعّل' });
-    if (st.gps === 'denied' || (PC.perm.geolocation && PC.perm.geolocation !== 'granted')) out.push({ k: 'gps', t: 'الموقع (GPS)', d: 'اختار "سماح"', b: 'فعّل' });
-    if (PC.perm.microphone && PC.perm.microphone !== 'granted') out.push({ k: 'mic', t: 'المايك', d: 'للتدريب و"قول لكريم"', b: 'فعّل' });
-    // (23 Dec) the tracker's state comes in a moment after opening — no row until it is known (it showed "نزّل" by mistake)
-    if (android() && trk) {
-      const alive = trk.ok && (!trk.seen || TP.now() - trk.seen < 36 * 3600000);
-      if (!alive) out.push({ k: 'trk', t: 'برنامج التتبع', d: 'افتحه ووافق على كل الأذونات', b: 'افتح' });
-      else if (!trk.ver || trk.ver < TRK_MIN) out.push({ k: 'trkUp', t: 'برنامج التتبع', d: 'فيه نسخة جديدة فيها المنبه — حدّثه', b: 'حدّث' });
+  /** (23 Dec) the fixed, ordered steps of a company phone — each one ok / missing / unknown (still checking) */
+  function pcAll() {
+    const push = TP.push.state(), L = [];
+    const add = (k, t, d, b, ok) => { if (ok !== null) L.push({ k, t, d, b, ok: !!ok }); };
+    add('inst', 'تثبيت البرنامج', 'على الشاشة الرئيسية', 'ثبّت', TP.install ? TP.install.installed() : true);
+    add('push', 'التنبيهات', 'علشان منبه الصحيان والمشاوير يوصلك', 'فعّل', push === 'unsupported' ? null : push === 'granted');
+    add('gps', 'الموقع (GPS)', 'اختار "سماح"', 'فعّل', st.gps === 'denied' ? false : PC.perm.geolocation ? PC.perm.geolocation === 'granted' : null);
+    add('mic', 'المايك', 'للتدريب و"قول لكريم"', 'فعّل', PC.perm.microphone ? PC.perm.microphone === 'granted' : null);
+    if (android()) {
+      const alive = trk ? !!(trk.ok && (!trk.seen || TP.now() - trk.seen < 36 * 3600000)) : null;
+      add('trk', 'برنامج التتبع', 'افتحه ووافق على كل الأذونات', 'افتح', alive);
+      add('trkUp', 'منبه الصحيان (التتبع نسخة ' + TRK_MIN + ')', 'حدّث برنامج التتبع', 'حدّث', alive ? (trk.ver || 0) >= TRK_MIN : alive === false ? false : null);
     }
-    if (TP.voice && TP.voice.available() && TP.voice.cfg().on && !TP.voice.hasArabic()) out.push({ k: 'tts', t: 'الصوت العربي', d: 'علشان التطبيق يكلمك بالعربي', b: 'ظبّط' });
-    if (TP.loud && !TP.loud.done()) out.push({ k: 'loud', t: 'صوت التنبيه العالي', d: 'يرن زي المنبه', b: 'ظبّط' });
-    if (TP.install && !TP.install.installed()) out.push({ k: 'inst', t: 'تثبيت البرنامج', d: 'على الشاشة الرئيسية', b: 'ثبّت' });
-    return out;
+    if (TP.loud) add('loud', 'صوت التنبيه العالي', 'يرن زي المنبه', 'ظبّط', TP.loud.done());
+    if (kind() !== 'line') add('ring', 'تنبيه المشوار زي المكالمة', 'صوت Chrome = رنة مكالمة', 'ظبّط', TP.store.get('tp-soundset', false));
+    if (TP.voice && TP.voice.available() && TP.voice.cfg().on) add('tts', 'الصوت العربي', 'علشان التطبيق يكلمك بالعربي', 'ظبّط', TP.voice.hasArabic());
+    return L;
   }
+  const pcItems = () => pcAll().filter(i => !i.ok);
   function phoneCard() {
-    const items = pcItems();
+    const all = pcAll(), items = all.filter(i => !i.ok), done = all.length - items.length;
     // management sees what is missing on each driver's phone (devices/{uid}.permsOk)
     const sig = items.map(i => i.k).join(',');
-    if (sig !== PC.sent && TP.fb.user()) { PC.sent = sig; TP.fb.update('devices/' + TP.fb.user().uid, { permsOk: { missing: items.map(i => i.k), at: TP.now() } }).catch(() => {}); }
+    if (sig !== PC.sent && TP.fb.user()) { PC.sent = sig; TP.fb.update('devices/' + TP.fb.user().uid, { permsOk: { missing: items.map(i => i.k), done, total: all.length, at: TP.now() } }).catch(() => {}); }
     if (!items.length) return '';
-    return `<section class="card" style="border:2px solid var(--danger);background:#fff1ef">
-      <div class="wake-row"><span style="font-size:26px">📱</span><div style="flex:1"><b style="color:var(--danger)">جهّز موبايلك — ناقص ${items.length}</b><div class="small muted">دوس على كل زرار ووافق على اللي يطلع لك</div></div></div>
-      ${items.map(i => `<div class="wake-row" style="margin-top:8px;border-top:1px solid #f3d3cf;padding-top:8px"><span>⚠️</span><div style="flex:1"><b>${i.t}</b><div class="small muted">${i.d}</div></div><button type="button" class="btn btn-primary btn-sm" data-pc="${i.k}">${i.b}</button></div>`).join('')}
+    const pct = Math.round(done / all.length * 100);
+    return `<section class="card" style="border:2px solid var(--danger);background:#fff1ef;position:sticky;top:6px;z-index:5">
+      <div class="wake-row"><span style="font-size:26px">📱</span><div style="flex:1"><b style="color:var(--danger)">جهّز موبايلك — خلّصت ${done} من ${all.length} · فاضل ${items.length}</b><div class="small muted">إجباري — دوس على الخطوة اللي عليها ⚠️ ووافق على اللي يطلع لك</div></div></div>
+      <div style="height:8px;border-radius:8px;background:#f3d3cf;margin-top:8px;overflow:hidden"><div style="height:100%;width:${pct}%;background:var(--ok)"></div></div>
+      ${all.map((i, n) => `<div class="wake-row" style="margin-top:8px;border-top:1px solid #f3d3cf;padding-top:8px;${i.ok ? 'opacity:.55' : ''}"><b style="min-width:22px">${n + 1}</b><span>${i.ok ? '✅' : '⚠️'}</span><div style="flex:1"><b>${i.t}</b>${i.ok ? '' : `<div class="small muted">${i.d}</div>`}</div>${i.ok ? '' : `<button type="button" class="btn btn-primary btn-sm" data-pc="${i.k}">${i.b}</button>`}</div>`).join('')}
     </section>`;
   }
   const pcSteps = (title, steps, done) => TP.openModal(title, `<ol class="modal-text" style="padding-inline-start:20px;line-height:2">${steps.map(s => `<li>${s}</li>`).join('')}</ol>`, done || null, done ? { saveLabel: 'خلصت ✓' } : { noSave: true });
@@ -685,6 +690,7 @@
         location.href = APK;
         setTimeout(() => pcSteps('تسطيب برنامج التتبع', ['استنى التحميل يخلص', 'افتح الملف <b>TP-Tracker.apk</b> من الإشعارات', 'لو سألك: اختار <b>الإعدادات</b> ← شغّل <b>السماح من المصدر ده</b>', 'دوس <b>تثبيت</b> أو <b>تحديث</b>', 'افتح البرنامج ووافق على كل الأذونات (الموقع: <b>طول الوقت</b>)']), 1200);
       } else if (k === 'loud') TP.loud.guide();
+      else if (k === 'ring') soundGuide();
       else if (k === 'bat') pcSteps('البطارية', ['افتح <b>الإعدادات</b> في الموبايل', 'ادخل <b>التطبيقات</b> ← <b>Chrome</b> ← <b>البطارية</b>', 'اختار <b>غير مقيّد</b>', 'كرّر نفس الخطوات لبرنامج <b>TP Tracker</b>'], () => { TP.store.set('tp-battery', true); render(); });
       else if (k === 'inst') { await TP.install.prompt(); render(); }
     });
@@ -714,7 +720,7 @@
     html += wakeCard();
     if (TP.dvKarim && TP.dvKarim.available()) html += `<section class="glass card"><b>🤖 كريم:</b> ${new Date().getHours() < 12 ? 'صباح الخير' : 'مساء الخير'} يا كابتن ${esc((S.person.name || '').split(' ')[0])}، أنا معاك أي وقت، ومتابع رحلتك لحظة بلحظة علشان أساعدك.<div style="margin-top:8px"><button type="button" class="btn btn-primary" data-talkk>💬 اضغط هنا وكلّمني</button></div></section>`;
     // tourism / trips drivers: make the new-trip notification ring like a call (one-time phone setting)
-    if (kind() !== 'line' && !TP.store.get('tp-soundset', false)) html += `<section class="glass card"><div class="wake-row">${TP.icon('bell', 26)}<div style="flex:1"><b>خلّي تنبيه المشوار يرن زي المكالمة</b><div class="small muted">مرة واحدة بس — علشان متفوتكش أي رحلة</div></div><button type="button" class="btn btn-primary btn-sm" id="soundHow">إزاي؟</button></div></section>`;
+    if (false) html += `<section class="glass card"><div class="wake-row">${TP.icon('bell', 26)}<div style="flex:1"><b>خلّي تنبيه المشوار يرن زي المكالمة</b><div class="small muted">مرة واحدة بس — علشان متفوتكش أي رحلة</div></div><button type="button" class="btn btn-primary btn-sm" id="soundHow">إزاي؟</button></div></section>`;
     html += `<div class="banner info" style="justify-content:space-between"><b>${esc(TP.fmtDay(TP.now()))}</b><span class="muted small">خلي التطبيق مفتوح وإنت شغال</span></div>`;
     if (!entries.length) {
       html += `<section class="glass card"><div class="empty">مفيش خط عليك النهارده.<br><span class="small">لو عندك مشاوير هتلاقيها في "المشاوير".</span></div></section>`;

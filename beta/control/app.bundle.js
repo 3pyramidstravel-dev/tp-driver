@@ -1,4 +1,4 @@
-/* src:346977eda282 — made by tools/bundle.mjs, do not edit */
+/* src:87c0f26321a0 — made by tools/bundle.mjs, do not edit */
 try{
 self.TP_FIREBASE_CONFIG={apiKey:"AIzaSyCc1PzGa1_I2--vLpVciixSWxmjzL6ZfxI",authDomain:"three-pyramids-d8ce7.firebaseapp.com",projectId:"three-pyramids-d8ce7",storageBucket:"three-pyramids-d8ce7.firebasestorage.app",messagingSenderId:"1000045920935",appId:"1:1000045920935:web:1ef90a05e146dc15f1d182"},self.TP_VAPID_KEY="BJuBrqj_Y_btlGveonMdMrtgzZj79mJ9jIriUveSrj5ESE4BYk7Izq_-QNttO1ZBUdRmE0sIvrnH5FUUiNYEkNI";
 }catch(e){console.error("../shared/firebase-config.js",e)}
@@ -584,7 +584,7 @@ try{
                 <td>${m.length?m.map(r=>`<span class="tag">${p(r.name)}</span>`).join(""):n.driverKind==="line"?'<span class="st st-warn">لسه مالوش خط</span>':'<span class="muted small">—</span>'}</td>
                 <td class="mono">${g?p(g.plate):"—"}</td>
                 <td>${i.expiry(n.licenseExpiry)}</td>
-                <td>${$.length?`<span class="dot ${s?"on":""}"></span>${s?"متصل":e.ago(e.q.seen($[0]).lastSeen)}`:'<span class="st st-warn">مش متفعل</span>'}${(()=>{const r=$.map(v=>v.permsOk).filter(Boolean).sort((v,h)=>h.at-v.at)[0];return r?r.missing.length?`<div class="small" style="color:var(--danger)">⚠️ ناقص: ${p(r.missing.map(v=>({push:"التنبيهات",gps:"الموقع",mic:"المايك",trk:"برنامج التتبع",loud:"الصوت العالي",bat:"البطارية",inst:"التثبيت"})[v]||v).join("، "))}</div>`:'<div class="small" style="color:var(--ok)">✅ الموبايل جاهز</div>':""})()}</td>
+                <td>${$.length?`<span class="dot ${s?"on":""}"></span>${s?"متصل":e.ago(e.q.seen($[0]).lastSeen)}`:'<span class="st st-warn">مش متفعل</span>'}${(()=>{const r=$.map(v=>v.permsOk).filter(Boolean).sort((v,h)=>h.at-v.at)[0];return r?r.missing.length?`<div class="small" style="color:var(--danger)">⚠️ ناقص: ${p(r.missing.map(v=>({push:"التنبيهات",gps:"الموقع",mic:"المايك",trk:"برنامج التتبع",trkUp:"تحديث التتبع (المنبه)",loud:"الصوت العالي",ring:"رنة المشوار",tts:"الصوت العربي",inst:"التثبيت"})[v]||v).join("، "))}</div>`:'<div class="small" style="color:var(--ok)">✅ الموبايل جاهز</div>':""})()}</td>
                 <td class="acts"><button class="icon-btn" title="تعديل" data-edit="${n.id}">${e.icon("edit",16)}</button>
                   ${y.can("devices.manage")?`<button class="icon-btn" title="كود تفعيل" data-code="${n.id}">${e.icon("key",16)}</button>`:""}
                   <button class="icon-btn" title="رقم سري 1234" data-pin="${n.id}">${e.icon("lock",16)}</button>
