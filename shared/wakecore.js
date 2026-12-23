@@ -42,7 +42,9 @@
     wakeSecondMin: 2, watchLateCount: 3, watchSupMin: 2, readyReminderTime: '21:00', nightCheckTime: '22:00', wakeGiveUpMin: 180,
     claimTimeoutMin: 10,
     // the ladder (agreed): supervisor (wakeResponseMin, 5) → airports manager 7 → general manager 10 → chairman 15 (loud)
-    wakeAirMin: 7, wakeGmMin: 10, wakeCeoMin: 15
+    wakeAirMin: 7, wakeGmMin: 10, wakeCeoMin: 15,
+    // (23 Dec) no wake-up for a day whose first job starts at/after this (the driver is up already — e.g. a 5 pm return trip)
+    wakeNoonCut: '12:00'
   };
   const S = s => Object.assign({}, W.DEFAULTS, s || {});
 
@@ -79,7 +81,9 @@
   };
 
   /** The driver's first job on `day` (what the alarm is for). */
-  W.firstJob = (day, pid, data) => ((W.jobsOf(day, data)[pid]) || [])[0] || null;
+  W.firstJob = (day, pid, data) => W.wakeJob(day, ((W.jobsOf(day, data)[pid]) || [])[0] || null, data.settings);
+  /** The first job only needs a wake-up when it starts before noon (wakeNoonCut). */
+  W.wakeJob = (day, job, settings) => job && job.at < W.cairoMs(day, (settings && settings.wakeNoonCut) || W.DEFAULTS.wakeNoonCut) ? job : null;
 
   const DYNAMIC = ['p1', 'p2', 'supAt', 'airAt', 'mgmtAt', 'ceoAt', 'remind', 'awakeAt', 'awakeMethod', 'awakeKept', 'claim', 'outcome'];
   const hasHistory = e => DYNAMIC.some(k => e && e[k] !== undefined && e[k] !== null);
@@ -97,7 +101,8 @@
     Object.keys(jobs).forEach(pid => {
       const p = people[pid];
       if (!p || p.type !== 'driver' || p.active === false) return;
-      const job = jobs[pid][0], lead = W.leadMin(p, s, job);
+      const job = W.wakeJob(day, jobs[pid][0], s); if (!job) return;
+      const lead = W.leadMin(p, s, job);
       const e = { name: p.name || '', code: p.code || null, kind: p.driverKind || '', phone: p.phone || '', job, leadMin: lead, wakeAt: job.at - lead * 60000,
         watch: (late[pid] || []).filter(x => x >= since && x < day).length >= s.watchLateCount, tokens: tokensOf(pid) };
       const old = prev && prev.d && prev.d[pid];

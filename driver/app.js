@@ -940,7 +940,7 @@
     const now = TP.now(), today = TP.dayKey(now), s = Object.assign({}, WK().DEFAULTS, st.settings);
     const seen = new Set(), lines = st.linesMain.concat(st.linesSub).filter(l => !seen.has(l.id) && seen.add(l.id));
     for (const day of [today, O.addDays(today, 1)]) {
-      const job = WK().firstJob(day, me(), { lines, missions: allMissions(), dayOff: st.dayOff });
+      const job = WK().firstJob(day, me(), { lines, missions: allMissions(), dayOff: st.dayOff, settings: s });
       if (!job || now > job.at + 2 * 3600000) continue;
       const lead = WK().leadMin(S.person, s, job);
       return { day, job, lead, wakeAt: job.at - lead * 60000, ack: st.acks[day] || null, today };
@@ -968,7 +968,7 @@
       : push === 'unsupported' ? `<div class="banner warn">${TP.icon('bell')}<span>المتصفح ده مش بيدعم التنبيهات — افتح التطبيق من Chrome.</span></div>`
         : `<div class="banner warn">${TP.icon('bell')}<span style="flex:1">فعّل التنبيهات علشان منبه الصحيان يوصلك</span><button type="button" class="btn btn-primary btn-sm" id="wPush">فعّل</button></div>`;
     if (!w) return pushHtml ? `<section class="glass card wake-card">${pushHtml}</section>` : '';
-    const awake = w.ack && w.ack.awakeAt, ready = w.ack && w.ack.readyAt, tomorrow = w.day !== w.today;
+    const awake = w.ack && w.ack.awakeAt && w.ack.awakeAt >= w.wakeAt - 30 * 60000 && w.ack.method !== 'opened' && w.ack.awakeAt, ready = w.ack && w.ack.readyAt, tomorrow = w.day !== w.today;
     const evening = TP.now() >= WK().cairoMs(w.today, '16:00');
     return `<section class="glass card wake-card">
       <div class="wake-row">${TP.icon('alarm', 30)}<div style="flex:1"><div class="muted small">ميعاد صحيانك ${tomorrow ? 'بكره' : 'النهارده'}</div><div class="wake-time">${esc(WK().hm12(w.wakeAt))}</div></div>
@@ -1051,10 +1051,10 @@
   function checkWake(forceRing) {
     const ov = TP.$('#wakeOv'); if (!ov || !S.ready) return;
     const w = myWake(), now = TP.now();
-    const show = !!w && !(w.ack && w.ack.awakeAt) && now >= w.wakeAt - 30 * 60000 && now <= w.job.at + 2 * 3600000;
+    const okAck = w && w.ack && w.ack.awakeAt && w.ack.awakeAt >= w.wakeAt - 30 * 60000 && w.ack.method !== 'opened';
+    const show = !!w && !okAck && (now >= w.wakeAt - 30 * 60000 || forceRing || /[?&]wake=1/.test(location.search)) && now <= w.job.at + 2 * 3600000;
     if (!show) { ov.hidden = true; ov.innerHTML = ''; stopRing(); return; }
     // opened the app inside the wake window → he is awake
-    if (!document.hidden && st.openedAt >= w.wakeAt - 15 * 60000 && TP.now() - st.openedAt >= 3000) { markAwake(w, 'opened'); return; }
     if (ov.hidden || !ov.dataset.key || ov.dataset.key !== w.day) {
       ov.dataset.key = w.day;
       ov.innerHTML = `<div class="sun">☀️</div><h1>صباح الخير يا ${esc((S.person.name || '').split(' ')[0])}</h1>
