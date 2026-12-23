@@ -637,11 +637,13 @@
   /** (23 Dec) the fixed, ordered steps of a company phone — each one ok / missing / unknown (still checking) */
   function pcAll() {
     const push = TP.push.state(), L = [];
+    // (v8) the tracker reads the phone's real settings from Android itself — trusted over Chrome's guesses when fresh
+    const np = trk && trk.perms && TP.now() - (trk.perms.at || 0) < 3 * 3600000 ? trk.perms : null;
     const add = (k, t, d, b, ok) => { if (ok !== null) L.push({ k, t, d, b, ok: !!ok }); };
     add('inst', 'تثبيت البرنامج', 'على الشاشة الرئيسية', 'ثبّت', TP.install ? TP.install.installed() : true);
     add('push', 'التنبيهات', 'علشان منبه الصحيان والمشاوير يوصلك', 'فعّل', push === 'unsupported' ? null : push === 'granted');
-    add('gps', 'الموقع (GPS)', 'اختار "سماح"', 'فعّل', st.gps === 'denied' ? false : PC.perm.geolocation ? PC.perm.geolocation === 'granted' : null);
-    add('mic', 'المايك', 'للتدريب و"قول لكريم"', 'فعّل', PC.perm.microphone === 'granted' || TP.store.get('tp-mic-ok', false) || (trk && trk.ok && (trk.ver || 0) >= 6) ? true : PC.perm.microphone ? false : null);
+    add('gps', 'الموقع (GPS)', 'اختار "سماح"', 'فعّل', np && np.loc === false ? false : st.gps === 'denied' ? false : PC.perm.geolocation ? PC.perm.geolocation === 'granted' : null);
+    add('mic', 'المايك', 'للتدريب و"قول لكريم"', 'فعّل', np && np.mic !== null && np.mic !== undefined ? (np.mic || TP.store.get('tp-mic-ok', false)) : PC.perm.microphone === 'granted' || TP.store.get('tp-mic-ok', false) || (trk && trk.ok && (trk.ver || 0) >= 6) ? true : PC.perm.microphone ? false : null);
     if (android()) {
       const alive = trk ? !!(trk.ok && (!trk.seen || TP.now() - trk.seen < 36 * 3600000)) : null;
       add('trk', 'برنامج التتبع', 'افتحه ووافق على كل الأذونات', 'افتح', alive);
@@ -649,7 +651,7 @@
     }
     if (TP.loud) add('loud', 'صوت التنبيه العالي', 'يرن زي المنبه', 'ظبّط', TP.loud.done());
     if (kind() !== 'line') add('ring', 'تنبيه المشوار زي المكالمة', 'صوت Chrome = رنة مكالمة', 'ظبّط', TP.store.get('tp-soundset', false));
-    if (TP.voice && TP.voice.available() && TP.voice.cfg().on) add('tts', 'الصوت العربي', 'علشان التطبيق يكلمك بالعربي', 'ظبّط', TP.voice.hasArabic() || TP.store.get('tp-tts-ok', false));
+    if (TP.voice && TP.voice.available() && TP.voice.cfg().on) add('tts', 'الصوت العربي', 'علشان التطبيق يكلمك بالعربي', 'ظبّط', TP.voice.hasArabic() || (np && np.ttsAr === true) || TP.store.get('tp-tts-ok', false));
     return L;
   }
   const pcItems = () => pcAll().filter(i => !i.ok);
@@ -677,6 +679,9 @@
       } else if (k === 'gps') {
         if (PC.perm.geolocation === 'denied' || st.gps === 'denied') return pcSteps('افتح الموقع', ['دوس على علامة 🔒 أو ⓘ جنب عنوان الموقع فوق', 'اختار <b>الأذونات</b> ← <b>الموقع</b>', 'اختار <b>سماح</b>', 'وتأكد إن الـ GPS شغال في الموبايل']);
         navigator.geolocation.getCurrentPosition(() => { st.gps = 'ok'; render(); }, () => render(), { enableHighAccuracy: true, timeout: 15000 });
+      } else if ((k === 'mic' || k === 'gps') && trk && trk.perms && (trk.perms[k === 'mic' ? 'mic' : 'loc'] === false)) {
+        location.href = 'tpsync://browser';
+        setTimeout(() => pcSteps(k === 'mic' ? 'افتح المايك' : 'افتح الموقع', ['في الصفحة اللي اتفتحت: <b>الأذونات</b>', k === 'mic' ? '<b>الميكروفون</b> ← <b>السماح أثناء استخدام التطبيق</b>' : '<b>الموقع</b> ← <b>السماح أثناء استخدام التطبيق</b>', 'ارجع للتطبيق ودوس <b>خلصت</b>'], () => { if (k === 'mic') TP.store.set('tp-mic-ok', true); render(); }), 800);
       } else if (k === 'mic') {
         if (PC.perm.microphone === 'denied') return pcSteps('افتح المايك', ['دوس على علامة 🔒 أو ⓘ جنب عنوان الموقع فوق', 'اختار <b>الأذونات</b> ← <b>الميكروفون</b>', 'اختار <b>سماح</b>', 'ارجع للتطبيق ودوس <b>خلصت</b>'], () => { TP.store.set('tp-mic-ok', true); render(); });
         try { const m = await navigator.mediaDevices.getUserMedia({ audio: true }); m.getTracks().forEach(t => t.stop()); TP.store.set('tp-mic-ok', true); TP.toast('المايك اتفعل ✓'); } catch (e) {
