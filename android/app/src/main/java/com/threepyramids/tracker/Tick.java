@@ -15,6 +15,7 @@ public class Tick extends BroadcastReceiver {
         // proof of life + whether the captain took a permission back (his app locks again until he fixes it)
         boolean ok = MainActivity.allSet(c);
         Store.report(c, "{\"ok\":" + ok + ",\"seen\":" + System.currentTimeMillis() + ",\"ver\":" + BuildConfigVer.V + "}");
+        AlarmActivity.arm(c);   // (v7) the phone's own wake-up alarm
         if (ok && !TrackService.running && !Store.wanted(c).isEmpty()) Store.startTracking(c);
       } finally { pr.finish(); }
     }).start();

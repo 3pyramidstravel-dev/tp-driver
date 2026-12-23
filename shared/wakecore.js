@@ -43,7 +43,7 @@
     claimTimeoutMin: 10,
     // the ladder (agreed): supervisor (wakeResponseMin, 5) → airports manager 7 → general manager 10 → chairman 15 (loud)
     wakeAirMin: 7, wakeGmMin: 10, wakeCeoMin: 15,
-    // (23 Dec) no wake-up for a day whose first job starts at/after this (the driver is up already — e.g. a 5 pm return trip)
+    // (23 Dec) a first job at/after this gets a "أنا جاهز" 1 hour before instead of a wake-up (e.g. a 5 pm return trip)
     wakeNoonCut: '12:00'
   };
   const S = s => Object.assign({}, W.DEFAULTS, s || {});
@@ -83,7 +83,9 @@
   /** The driver's first job on `day` (what the alarm is for). */
   W.firstJob = (day, pid, data) => W.wakeJob(day, ((W.jobsOf(day, data)[pid]) || [])[0] || null, data.settings);
   /** The first job only needs a wake-up when it starts before noon (wakeNoonCut). */
-  W.wakeJob = (day, job, settings) => job && job.at < W.cairoMs(day, (settings && settings.wakeNoonCut) || W.DEFAULTS.wakeNoonCut) ? job : null;
+  W.wakeJob = (day, job, settings) => !job ? null : job.at < W.cairoMs(day, (settings && settings.wakeNoonCut) || W.DEFAULTS.wakeNoonCut) ? job
+    // (23 Dec) after noon the driver is up already: no wake-up, a "أنا جاهز" 1 hour before — same ladder if he doesn't confirm
+    : Object.assign({}, job, { afternoon: true, wakeMin: job.wakeMin !== undefined && job.wakeMin !== null ? job.wakeMin : 60 });
 
   const DYNAMIC = ['p1', 'p2', 'supAt', 'airAt', 'mgmtAt', 'ceoAt', 'remind', 'awakeAt', 'awakeMethod', 'awakeKept', 'claim', 'outcome'];
   const hasHistory = e => DYNAMIC.some(k => e && e[k] !== undefined && e[k] !== null);
@@ -101,7 +103,7 @@
     Object.keys(jobs).forEach(pid => {
       const p = people[pid];
       if (!p || p.type !== 'driver' || p.active === false) return;
-      const job = W.wakeJob(day, jobs[pid][0], s); if (!job) return;
+      const job = W.wakeJob(day, jobs[pid][0], s);
       const lead = W.leadMin(p, s, job);
       const e = { name: p.name || '', code: p.code || null, kind: p.driverKind || '', phone: p.phone || '', job, leadMin: lead, wakeAt: job.at - lead * 60000,
         watch: (late[pid] || []).filter(x => x >= since && x < day).length >= s.watchLateCount, tokens: tokensOf(pid) };

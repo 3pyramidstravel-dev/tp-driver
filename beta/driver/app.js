@@ -630,6 +630,10 @@
       up(); r.onchange = up;
     }).catch(() => {}));
   }
+  function pushJoined() {
+    const t = TP.dayKey(TP.now());
+    [t, O.addDays(t, 1)].forEach(day => TP.fb.set('wake/' + day, { rebuildDriver: true, day }, true).catch(() => {}));
+  }
   function pcItems() {
     const out = [], push = TP.push.state();
     if (push !== 'granted' && push !== 'unsupported') out.push({ k: 'push', t: 'التنبيهات', d: 'علشان منبه الصحيان والمشاوير يوصلك', b: 'فعّل' });
@@ -657,7 +661,8 @@
       const k = b.dataset.pc;
       if (k === 'push') {
         if (TP.push.state() === 'denied') return pcSteps('افتح التنبيهات', ['دوس على علامة 🔒 أو ⓘ جنب عنوان الموقع فوق', 'اختار <b>الأذونات</b> ← <b>الإشعارات</b>', 'اختار <b>سماح</b>', 'ارجع للبرنامج']);
-        const ok = await TP.push.enable(); TP.toast(ok ? 'التنبيهات اتفعلت ✓' : 'دوس "سماح" لما يطلع لك السؤال', ok ? '' : 'warn'); render();
+        const ok = await TP.push.enable(); if (ok) pushJoined();
+        TP.toast(ok ? 'التنبيهات اتفعلت ✓' : 'دوس "سماح" لما يطلع لك السؤال', ok ? '' : 'warn'); render();
       } else if (k === 'gps') {
         if (PC.perm.geolocation === 'denied' || st.gps === 'denied') return pcSteps('افتح الموقع', ['دوس على علامة 🔒 أو ⓘ جنب عنوان الموقع فوق', 'اختار <b>الأذونات</b> ← <b>الموقع</b>', 'اختار <b>سماح</b>', 'وتأكد إن الـ GPS شغال في الموبايل']);
         navigator.geolocation.getCurrentPosition(() => { st.gps = 'ok'; render(); }, () => render(), { enableHighAccuracy: true, timeout: 15000 });
@@ -673,10 +678,23 @@
       else if (k === 'inst') { await TP.install.prompt(); render(); }
     });
   }
+  /* (23 Dec) the tracker (v7) rings the wake-up itself like the clock app: it reads trk/{uid}/alarm */
+  let alarmSent = '';
+  function syncAlarm() {
+    if (!TP.fb.rtSet && !TP.fb.rtUpdate) return;
+    const w = myWake(), u = TP.fb.user(); if (!u) return;
+    const ok = !!(w && w.ack && w.ack.awakeAt && w.ack.awakeAt >= w.wakeAt - 30 * 60000 && w.ack.method !== 'opened');
+    const a = w ? { at: w.wakeAt, day: w.day, label: `${w.job.afternoon ? 'جاهز للمشوار؟ ' : ''}${w.job.label} — ${TP.fmtTime(w.job.at)}`, done: ok } : null;
+    const key = JSON.stringify(a); if (key === alarmSent) return;
+    const cur = trk && trk.alarm;
+    if (a && cur && cur.at === a.at && cur.done && !a.done) a.done = true;   // pressed on the phone alarm: keep it off
+    alarmSent = key;
+    (TP.fb.rtUpdate ? TP.fb.rtUpdate('trk/' + u.uid, { alarm: a }) : TP.fb.rtSet('trk/' + u.uid + '/alarm', a)).catch(() => { alarmSent = ''; });
+  }
   function renderToday() {
     const root = TP.$('#tab-today'), entries = todayEntries(), today = TP.dayKey(TP.now());
     let html = '';
-    html += phoneCard();
+    html += phoneCard(); syncAlarm();
     if (st.gps === 'denied') html += `<div class="banner danger">${TP.icon('pin')}<span>الموقع مقفول. افتحه من إعدادات الموبايل للمتصفح ده، علشان التسجيل التلقائي وعلشان الإدارة تعرف إنك وصلت.</span></div>`;
     if (st.myIncidents.length) html += `<div class="banner danger">${TP.icon('bell')}<span>بلاغك وصل للإدارة (${esc(O.incidentName(st.myIncidents[0].kind))}) — هيكلموك حالاً.</span></div>`;
     if (TP.dvCar) html += TP.dvCar.custodyBanner();
@@ -710,7 +728,7 @@
     if (TP.loud) TP.loud.bind(root);
     S.googleBind(root);
     pcBind(root);
-    const wp = root.querySelector('#wPush'); if (wp) wp.onclick = () => TP.push.enable().then(ok => { TP.toast(ok ? 'التنبيهات اتفعلت ✓' : TP.i18n.t('ar', 'pushFail'), ok ? '' : 'warn', ok ? 0 : 15000); render(); });
+    const wp = root.querySelector('#wPush'); if (wp) wp.onclick = () => TP.push.enable().then(ok => { if (ok) pushJoined(); TP.toast(ok ? 'التنبيهات اتفعلت ✓' : TP.i18n.t('ar', 'pushFail'), ok ? '' : 'warn', ok ? 0 : 15000); render(); });
   }
 
   function lineCard(en, today) {
@@ -1025,7 +1043,7 @@
     const awake = w.ack && w.ack.awakeAt && w.ack.awakeAt >= w.wakeAt - 30 * 60000 && w.ack.method !== 'opened' && w.ack.awakeAt, ready = w.ack && w.ack.readyAt, tomorrow = w.day !== w.today;
     const evening = TP.now() >= WK().cairoMs(w.today, '16:00');
     return `<section class="glass card wake-card">
-      <div class="wake-row">${TP.icon('alarm', 30)}<div style="flex:1"><div class="muted small">ميعاد صحيانك ${tomorrow ? 'بكره' : 'النهارده'}</div><div class="wake-time">${esc(WK().hm12(w.wakeAt))}</div></div>
+      <div class="wake-row">${TP.icon('alarm', 30)}<div style="flex:1"><div class="muted small">${w.job.afternoon ? "تأكيد إنك جاهز" : "ميعاد صحيانك"} ${tomorrow ? 'بكره' : 'النهارده'}</div><div class="wake-time">${esc(WK().hm12(w.wakeAt))}</div></div>
         ${awake ? `<span class="st st-ok">صحيت ${esc(TP.fmtTime(w.ack.awakeAt))}</span>` : ready ? '<span class="st st-ok">جاهز ✓</span>' : ''}</div>
       <div class="small">${esc(w.job.label)} الساعة <b>${esc(WK().hm12(w.job.at))}</b> — المنبه قبلها بـ ${w.lead >= 60 ? Math.round(w.lead / 6) / 10 + ' ساعة' : w.lead + ' دقيقة'}</div>
       ${pushHtml}
@@ -1108,12 +1126,15 @@
     const okAck = w && w.ack && w.ack.awakeAt && w.ack.awakeAt >= w.wakeAt - 30 * 60000 && w.ack.method !== 'opened';
     const show = !!w && !okAck && (now >= w.wakeAt - 30 * 60000 || forceRing || /[?&]wake=1/.test(location.search)) && now <= w.job.at + 2 * 3600000;
     if (!show) { ov.hidden = true; ov.innerHTML = ''; stopRing(); return; }
+    // pressed "صحيت" on the phone's own alarm (tracker v7) → recorded here
+    if (/[?&]awake=1/.test(location.search) && !st.alarmPressed) { st.alarmPressed = true; markAwake(w, 'alarm'); return; }
     // opened the app inside the wake window → he is awake
     if (ov.hidden || !ov.dataset.key || ov.dataset.key !== w.day) {
       ov.dataset.key = w.day;
-      ov.innerHTML = `<div class="sun">☀️</div><h1>صباح الخير يا ${esc((S.person.name || '').split(' ')[0])}</h1>
-        <p>${esc(w.job.label)} الساعة ${esc(WK().hm12(w.job.at))}<br>ميعاد صحيانك ${esc(WK().hm12(w.wakeAt))}</p>
-        <button type="button" class="big" id="gmBtn">صباح الخير</button>
+      const pm = !!w.job.afternoon;   // (23 Dec) after noon: "أنا جاهز" instead of the wake-up
+      ov.innerHTML = `<div class="sun">${pm ? '🚗' : '☀️'}</div><h1>${pm ? 'جاهز للمشوار' : 'صباح الخير'} يا ${esc((S.person.name || '').split(' ')[0])}${pm ? '؟' : ''}</h1>
+        <p>${esc(w.job.label)} الساعة ${esc(WK().hm12(w.job.at))}${pm ? '' : `<br>ميعاد صحيانك ${esc(WK().hm12(w.wakeAt))}`}</p>
+        <button type="button" class="big" id="gmBtn">${pm ? 'أنا جاهز ✓' : 'صباح الخير'}</button>
         <p class="small">لو مش هتقدر تشتغل النهارده، كلّم المشرف على طول</p>`;
       ov.hidden = false;
       TP.$('#gmBtn', ov).onclick = () => markAwake(myWake() || w, 'pressed');

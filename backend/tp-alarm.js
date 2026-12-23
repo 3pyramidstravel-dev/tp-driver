@@ -1550,7 +1550,7 @@ export async function run(env, now, f) {
   //    3 minutes, a driver (his own wake time / new phone) at most every 30 minutes, to protect the free quota
   const minute = Math.floor(now / 60000) % 60;
   const since = d => now - ((plans[d] && plans[d].builtAt) || 0);
-  const built = minute === 0 || days.some(d => !plans[d] || plans[d].rebuildFlight || (plans[d].rebuild && since(d) >= 3 * 60000) || (plans[d].rebuildDriver && since(d) >= 30 * 60000));
+  const built = minute === 0 || days.some(d => !plans[d] || plans[d].rebuildFlight || (plans[d].rebuild && since(d) >= 3 * 60000) || (plans[d].rebuildDriver && since(d) >= 3 * 60000));
   if (built) {
     const data = await loadData(ctx, days);
     for (const day of days) {
@@ -1583,8 +1583,8 @@ export async function run(env, now, f) {
         const at = W.hm12(e.job.at);
         if (step === 'p1' || step === 'p2') {
           if (!(await push(ctx, e.tokens, { type: 'wake', day, pid, tag: 'wake-' + day, link: SITE + 'driver/?wake=1',
-            title: step === 'p1' ? `صباح الخير يا ${first(e.name)} ☀️` : 'لسه مستنيينك ⏰',
-            body: `${e.job.label} الساعة ${at} — افتح التطبيق ودوس "صباح الخير"` }))) break;
+            title: e.job.afternoon ? (step === 'p1' ? `جاهز للمشوار يا ${first(e.name)}؟ 🚗` : 'لسه مستنيين تأكيدك ⏰') : step === 'p1' ? `صباح الخير يا ${first(e.name)} ☀️` : 'لسه مستنيينك ⏰',
+            body: `${e.job.label} الساعة ${at} — افتح التطبيق ودوس "${e.job.afternoon ? 'أنا جاهز' : 'صباح الخير'}"` }))) break;
           set(pid, step, now);
           if (step === 'p1' && !(e.tokens || []).length) set(pid, 'noToken', true);
         } else if (step === 'sup') {
