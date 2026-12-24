@@ -1454,7 +1454,7 @@
   TP.dv = { settings: () => st.settings, queue: () => queue(), render: () => render(), track: (p, msg) => track(p, msg) };
 
   /* ---------- wiring ---------- */
-  TP.$$('.dv-nav button').forEach(b => b.onclick = () => { st.tab = b.dataset.tab; st.armed = null; if (st.tab === 'account' && st.acct.month) loadAccount(st.acct.month); else render(); window.scrollTo(0, 0); });
+  TP.$$('.dv-nav button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'radar') { if (TP.radar) TP.radar.open(); return; } st.tab = b.dataset.tab; st.armed = null; if (st.tab === 'account' && st.acct.month) loadAccount(st.acct.month); else render(); window.scrollTo(0, 0); });
   TP.$('#sosBtn').onclick = openSos;
   window.addEventListener('online', () => { st.online = true; renderStatus(); });
   document.addEventListener('tp:clock', () => renderStatus());

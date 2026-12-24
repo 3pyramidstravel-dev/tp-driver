@@ -145,6 +145,7 @@
   const cairoHour = () => { try { return Number(new Date().toLocaleString('en-US', { timeZone: 'Africa/Cairo', hour: 'numeric', hourCycle: 'h23' })); } catch (e) { return new Date().getHours(); } };
   const hm12en = hm => { const x = /^(\d{1,2}):(\d{2})$/.exec(hm || ''); if (!x) return ''; const h = Number(x[1]); return `${h % 12 || 12}:${x[2]} ${h < 12 ? 'AM' : 'PM'}`; };
   TP.vipDriverMsg = function (m, drv, arrived, guest) {
+    if (TP.msgOff(arrived ? 'vipArrived' : 'vipOnWay')) return '';
     const d = drv || {}, name = (d.nameEn || '').trim() || TP.enName(d.name || ''), id = d.code ? ` (ID ${d.code})` : '';
     const from = TP.placeOut(m.from), to = TP.placeOut(m.to), time = hm12en(m.time);
     if (m.cls === 'c') return ['*Driver Information*', '', `Your driver *${name}*${id} ${arrived ? 'has arrived and is waiting for you' + (from ? ' at ' + from : '') : 'is on his way to you'}.`,
@@ -299,6 +300,9 @@
   }
   /** The one message for a trip step, in the guest's language (no link — the driver does not hold it). */
   function stepMessage(m, c, key, drv, car, names) {
+    // (24 Dec) a message the chairman switched off in "تعديل التطبيق" leaves the driver's step (no text → no send button)
+    const MK = { start: 'msgOnWay', depart: 'msgDepart', done: 'msgDone', arrive: 'msgDropped', pickup: m.type === 'airport' && (m.flight || {}).dir === 'arr' ? 'msgWaiting' : 'msgArrived' }[key];
+    if (MK && TP.msgOff(MK)) return '';
     const L = custL(c), fl = m.flight || {}, n = names ? names.text : salute(c, L);
     let t = (k, v) => I().t(L, k, v);
     const driver = drvFirst(drv);
@@ -322,5 +326,7 @@
     return stepMessage(m, { lang: 'en' }, key, drv, car, { text: '', many: false })
       .replace(/^Hello ,/, 'Hello,').replace(/^, we are/, 'We are').replace(/, \./, '.');
   }
+  /** (24 Dec) switched off by the chairman? apptexts/main.off = { key: true } */
+  TP.msgOff = k => !!(TP.appTexts && TP.appTexts.off && TP.appTexts.off[k] === true);
   TP.guest = { messages, compose, stepMessage, groupMessage, rideCard };
 })(window.TP = window.TP || {});

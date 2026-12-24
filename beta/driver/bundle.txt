@@ -22,4 +22,5 @@ fleet.js
 ../shared/training-content.js
 training.js
 ../shared/karim.js
+radar.js
 app.js

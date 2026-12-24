@@ -103,6 +103,19 @@
       if (r.ok && !r.ar) return TP.toast('⚠️ الموبايل ده مفيهوش صوت عربي — بيقرا بصوت أجنبي فمش واضح. ثبّت الصوت العربي من إعدادات "تحويل النص إلى كلام"', 'warn');
       TP.toast(r.ar ? '⚠️ الصوت مطلعش (' + r.err + ') — علّي صوت الوسائط وجرّب تاني' : '⚠️ الموبايل ده مفيهوش صوت عربي متسطّب — ثبّته من إعدادات "تحويل النص إلى كلام" وجرّب تاني', 'warn');
     } }); };
+  /* ---------- (24 Dec) a driver's message to the guest: on / off ---------- */
+  async function toggleOff(k) {
+    if (st.busy) return; st.busy = true;
+    try {
+      const cur = (await TP.fb.get(PATH)) || { over: {}, log: [] }, p = TP.session.person || {};
+      const off = Object.assign({}, cur.off || {}); if (off[k]) delete off[k]; else off[k] = true;
+      await TP.fb.set(PATH, Object.assign({}, cur, { over: cur.over || {}, log: cur.log || [], off, by: TP.fb.user().uid, byName: p.name || '', at: TP.fb.ts() }));
+      st.doc = Object.assign({}, cur, { off }); TP.appTexts = Object.assign({}, TP.appTexts || {}, { off });
+      TP.audit('texts.update', labelOf(k), off[k] ? 'اتوقفت' : 'اتشغلت');
+      TP.toast(off[k] ? 'الرسالة اتوقفت — اتشالت من خطوات السواق ✓' : 'الرسالة اشتغلت تاني ✓');
+    } catch (e) { TP.toast('ماتحفظش — جرّب تاني', 'warn'); }
+    st.busy = false; TP.rerender();
+  }
   /* ---------- المراقبة الذكية: on/off + which tracker is which driver ---------- */
   const watchCfg = () => Object.assign({ on: false, map: {} }, (st.doc || {}).watch || {});
   let infoSub = null;
@@ -222,9 +235,12 @@
     const shown = q ? keys.filter(k => U.norm(labelOf(k) + ' ' + all[k].join(' ') + ' ' + I().LANGS.map(L => own(k, L.id)).join(' ')).includes(q))
       : st.grp === 'log' ? [] : inGrp(GROUPS.find(g => g.id === st.grp) || GROUPS[0]);
     const g = GROUPS.find(x => x.id === st.grp);
+    // (24 Dec) the driver's messages to the guest can be switched off; off = gone from the driver's steps
+    const OFFABLE = /^(msgOnWay|msgArrived|msgWaiting|msgDepart|msgDropped|msgDroppedMany|msgDone|vipOnWay|vipArrived)$/;
+    const isOff = k => !!(((st.doc || {}).off || {})[k]);
     const card = k => {
       const row = all[k], ar = own(k, 'ar') || row[0], en = row.length > 1 ? (own(k, 'en') || row[1]) : '';
-      return `<div class="gm"><div class="gm-h"><b>${esc(labelOf(k))}</b>${edited(k) ? '<span class="st st-info">معدّلة ✎</span>' : ''}${/^v[A-Z]/.test(k) ? `<button type="button" class="btn btn-ghost btn-sm" data-thear="${esc(k)}">🔊 اسمع</button>` : ''}<button type="button" class="btn btn-primary btn-sm" data-tedit="${esc(k)}">${TP.icon('edit', 16)} تعديل الرسالة</button></div>
+      return `<div class="gm"><div class="gm-h"><b>${esc(labelOf(k))}</b>${edited(k) ? '<span class="st st-info">معدّلة ✎</span>' : ''}${/^v[A-Z]/.test(k) ? `<button type="button" class="btn btn-ghost btn-sm" data-thear="${esc(k)}">🔊 اسمع</button>` : ''}${OFFABLE.test(k) ? `<button type="button" class="btn btn-sm ${isOff(k) ? '' : 'btn-ghost'}" data-toff="${esc(k)}" style="${isOff(k) ? 'background:#fbe1e1;color:#9b1c1c' : 'background:#e3f1e6;color:#1f6b35'}">${isOff(k) ? '⏸ متوقفة — شغّلها' : '● شغالة — وقّفها'}</button>` : ''}<button type="button" class="btn btn-primary btn-sm" data-tedit="${esc(k)}">${TP.icon('edit', 16)} تعديل الرسالة</button></div>
         <p class="gm-t" dir="${/[؀-ۿ]/.test(ar) ? 'rtl' : 'ltr'}">${pv(ar, k)}</p>${en ? `<p class="gm-t muted small" dir="ltr">${pv(en, k)}</p>` : ''}</div>`;
     };
     const log = ((st.doc || {}).log || []);
@@ -242,6 +258,7 @@
     if (qi) { if (st.focusQ) { qi.focus(); qi.selectionStart = qi.selectionEnd = qi.value.length; st.focusQ = false; } qi.oninput = () => { st.q = qi.value; st.focusQ = true; render(); }; }
     TP.$$('[data-tg]', root).forEach(b => b.onclick = () => { st.grp = b.dataset.tg; st.q = ''; render(); });
     TP.$$('[data-tedit]', root).forEach(b => b.onclick = () => openEdit(b.dataset.tedit));
+    TP.$$('[data-toff]', root).forEach(b => b.onclick = () => toggleOff(b.dataset.toff));
     TP.$$('[data-vset]', root).forEach(b => b.onclick = () => { const v = vcfg(); v[b.dataset.vset] = b.dataset.vval; hear(TP.i18n.t('ar', 'vDone'), v); saveVoice(v); });
     TP.$$('[data-won]', root).forEach(b => b.onclick = () => saveWatch(Object.assign(watchCfg(), { on: b.dataset.won === '1' })));
     TP.$$('[data-wmap]', root).forEach(el => el.onchange = () => { const w = watchCfg(), m = Object.assign({}, w.map); if (el.value) m[el.dataset.wmap] = el.value; else delete m[el.dataset.wmap]; saveWatch(Object.assign(w, { map: m })); });

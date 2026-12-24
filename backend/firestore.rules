@@ -711,6 +711,15 @@ service cloud.firestore {
       allow update: if false;
     }
     // natural-voice cache: each spoken sentence made once by Gemini, shared by every phone
+    // (24 Dec) كشف الرادارات: a captain's one-tap road report, seen by all captains for 3 hours
+    match /roadReports/{rid} {
+      allow read: if isActive();
+      allow create: if isActive() && request.resource.data.keys().hasOnly(['kind', 'lat', 'lng', 'at', 'by', 'name'])
+        && request.resource.data.kind in ['cam', 'bump', 'crash', 'jam', 'police', 'closed']
+        && request.resource.data.lat is number && request.resource.data.lng is number
+        && request.resource.data.at is int && request.resource.data.name is string && request.resource.data.name.size() <= 80
+        && request.resource.data.by is string && request.resource.data.by.size() <= 60;
+    }
     match /ttsCache/{tid} {
       allow read: if isActive();
       allow create: if isActive() && request.resource.data.keys().hasOnly(['d', 'at', 'n'])
