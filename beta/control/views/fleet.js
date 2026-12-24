@@ -38,14 +38,25 @@
   const km = n => Number(n).toLocaleString('en-US');
   // (23 Dec) "الباقي": overdue reads as "متأخر …", and an old odometer is flagged (the real number left is smaller)
   const leftTxt = r => r.left === null || r.left === undefined ? '—' : r.next ? (r.left < 0 ? `<b style="color:var(--danger)">متأخر ${km(-r.left)} كم</b>` : km(r.left) + ' كم') : (r.left < 0 ? `<b style="color:var(--danger)">متأخر ${-r.left} يوم</b>` : r.left + ' يوم');
-  const odoAge = c => c.odoDay ? Math.max(0, Math.round((new Date(today()) - new Date(c.odoDay)) / 864e5)) : null;
+  const odoAge = c => (c = liveCar(c)).odoDay ? Math.max(0, Math.round((new Date(today()) - new Date(c.odoDay)) / 864e5)) : null;
   const carName = vid => { const v = vehicleOf(vid); return [v.model, v.plate].filter(Boolean).join(' — ') || vid; };
   const driverOf = vid => D.people.find(p => p.type === 'driver' && p.vehicleId === vid && p.active !== false) || null;
   const entries = (k, vid) => Object.values(live.logs).filter(l => !vid || l.vehicleId === vid).flatMap(l => Object.entries(l[k] || {}).map(([id, e]) => Object.assign({ id, vid: l.vehicleId }, e)))
     .sort((a, b) => (a.day + (a.time || '') + (a.at || 0)).localeCompare(b.day + (b.time || '') + (b.at || 0)));
   const who = id => { const p = TP.q.person(id); return p ? p.name : ''; };
   const plan = () => FL().plan(D.settings);
-  const maintOf = car => FL().status(car, plan(), today());
+  // (24 Dec) the real odometer now: the car's own number, or the latest one a driver entered in a trip order this month
+  // (whichever is newer) — so "الباقي" follows the kilometres the drivers enter every day
+  const tripOdo = vid => { let best = null; Object.values((live.logs[vid] || {}).trips || {}).forEach(t => { const a = Number(t.after) || 0; if (a > 0 && (!best || a > best.odo)) best = { odo: a, day: t.day }; }); return best; };
+  const liveCar = car => { const t = tripOdo(car.id); return t && t.odo > (Number(car.odo) || 0) ? Object.assign({}, car, { odo: t.odo, odoDay: t.day || car.odoDay, odoFromTrips: true }) : car; };
+  const odoSynced = new Set();
+  function syncOdo(car) {   // management screen: the car's number catches up with the trip orders (the cloud alerts use it too)
+    const t = tripOdo(car.id), cur = Number(car.odo) || 0;
+    if (!t || t.odo <= cur || t.odo - cur > 20000 || odoSynced.has(car.id + t.odo) || !S.can('fleet.manage')) return;
+    odoSynced.add(car.id + t.odo);
+    TP.fb.update('fleet/' + car.id, { odo: t.odo, odoDay: t.day || today(), updatedAt: TP.fb.ts() }).catch(() => odoSynced.delete(car.id + t.odo));
+  }
+  const maintOf = car => FL().status(liveCar(car), plan(), today());
 
   /* ---------- car setup ---------- */
   function setup(vid) {
@@ -340,7 +351,7 @@
       const tabs = (S.can('fleet.manage') || S.can('tracking.view') ? [['cars', 'العربيات'], ['trips', 'المشاوير'], ['custody', 'العهدة'], ['fuel', 'البنزين']] : [])
         .concat(S.can('salary.manage') ? [['salary', 'المرتبات']] : [], S.can('fleet.manage') || S.can('tracking.view') ? [['maint', 'الصيانة']] : [], S.can('all') ? [['migrate', 'نقل البرنامج القديم']] : []);
       if (!tabs.some(t => t[0] === state.tab)) state.tab = (tabs[0] || [])[0];
-      if (['trips', 'custody', 'fuel'].includes(state.tab)) watchLogs(state.month);
+      if (['trips', 'custody', 'fuel', 'maint'].includes(state.tab)) watchLogs(state.tab === 'maint' ? today().slice(0, 7) : state.month);
       if (state.tab === 'salary') watchSalary(state.month);
       let body = '';
       const can = S.can('fleet.manage');
@@ -362,8 +373,8 @@
             <td class="acts"><button class="btn btn-ghost btn-sm" data-sal="${esc(p.id)}|base">الأساسي</button><button class="btn btn-ghost btn-sm" data-sal="${esc(p.id)}|extra">+ إضافي</button><button class="btn btn-ghost btn-sm" data-sal="${esc(p.id)}|ded">− خصم</button><button class="btn btn-ghost btn-sm" data-sald="${esc(p.id)}">التفاصيل</button></td></tr>`; }).join('')}</tbody></table></div>` : U.empty('مفيش سواقين سياحة أو سواقين على عربيات أمر الشغل.')}`;
       } else if (state.tab === 'maint') {
         body = `<div class="toolbar"><button class="btn btn-primary btn-sm" type="button" id="mRep">📄 تقرير الصيانة</button><p class="muted small grow">التنبيه بيوصل للسواق ومدير المطارات والمدير العام قبل الميعاد بـ ${FL().SOON_KM} كم وعند الميعاد.</p>${S.can('settings.edit') ? `<button class="btn btn-ghost" id="mPlan">${TP.icon('settings', 18)}جدول الكيلومترات</button>` : ''}<button class="btn btn-primary" id="dlMaint">${TP.icon('file', 18)}تنزيل التقرير</button></div>`
-          + (cars().filter(c => c.model).map(c => `<section class="card" style="margin-bottom:12px"><div class="card-head"><h3>${esc(carName(c.id))}</h3><span class="muted small">العداد ${c.odo ? esc(km(c.odo)) : '—'} كم${c.odoDay ? ' · ' + esc(c.odoDay) : ''}</span></div>${odoAge(c) > 7 ? `<p class="small" style="margin:-4px 0 8px;color:var(--danger)">⚠️ العداد ده آخر تحديث له من ${odoAge(c)} يوم — "الباقي" الحقيقي أقل من المكتوب. حدّث العداد من "إعداد" في العربيات، أو خلّي السواق يسجّل أمر الشغل.</p>` : ''}
-            <div class="table-wrap"><table class="tbl"><thead><tr><th>القطعة</th><th>آخر تغيير</th><th>الجاي</th><th>الباقي</th><th>الحالة</th><th></th></tr></thead><tbody>${maintOf(c).map(r => { const sg = FL().STAGE[r.stage] || ['', 'st-off']; return `<tr><td><b>${esc(r.n)}</b>${r.note ? `<div class="muted small">${esc(r.note)}</div>` : ''}</td><td>${r.last ? `${r.last.odo !== undefined ? esc(km(r.last.odo)) + ' كم · ' : ''}${esc(r.last.day || '')}` : '<span class="muted">—</span>'}</td><td>${r.next ? esc(km(r.next)) + ' كم' : r.nextDay ? esc(r.nextDay) : '—'}</td><td class="num" style="white-space:nowrap">${leftTxt(r)}</td><td><span class="st ${sg[1]}">${sg[0]}</span></td><td class="acts">${can ? `<button class="btn btn-ghost btn-sm" data-part="${esc(c.id)}|${esc(r.k)}">سجّل تغيير</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div></section>`).join('') || U.empty('حدد جدول الصيانة لكل عربية من "إعداد" في صفحة العربيات.'));
+          + (cars().filter(c => c.model).map(c => `<section class="card" style="margin-bottom:12px"><div class="card-head"><h3>${esc(carName(c.id))}</h3>${(() => { syncOdo(c); const L = liveCar(c); return `<span class="muted small">العداد ${L.odo ? esc(km(L.odo)) : '—'} كم${L.odoDay ? ' · ' + esc(L.odoDay) : ''}${L.odoFromTrips ? ' · من أمر الشغل' : ''}</span>`; })()}</div>${odoAge(c) > 7 ? `<p class="small" style="margin:-4px 0 8px;color:var(--danger)">⚠️ العداد ده آخر تحديث له من ${odoAge(c)} يوم — "الباقي" الحقيقي أقل من المكتوب. حدّث العداد من "إعداد" في العربيات، أو خلّي السواق يسجّل أمر الشغل.</p>` : ''}
+            <div class="table-wrap"><table class="tbl"><thead><tr><th>القطعة</th><th>آخر تغيير</th><th>الجاي</th><th>الباقي</th><th>الحالة</th><th></th></tr></thead><tbody>${maintOf(c).map(r => { const sg = FL().STAGE[r.stage] || ['', 'st-off']; return `<tr><td><b>${esc(r.n)}</b>${r.note ? `<div class="muted small">${esc(r.note)}</div>` : ''}</td><td style="font-variant-numeric:tabular-nums;white-space:nowrap">${r.last ? `${r.last.odo !== undefined ? `<div>${esc(km(r.last.odo))} كم</div>` : ''}<div class="muted small">${esc(r.last.day || '')}</div>` : '<span class="muted">—</span>'}</td><td style="font-variant-numeric:tabular-nums;white-space:nowrap">${r.next ? esc(km(r.next)) + ' كم' : r.nextDay ? esc(r.nextDay) : '—'}</td><td class="num" style="font-variant-numeric:tabular-nums;white-space:nowrap">${leftTxt(r)}</td><td><span class="st ${sg[1]}">${sg[0]}</span></td><td class="acts">${can ? `<button class="btn btn-ghost btn-sm" data-part="${esc(c.id)}|${esc(r.k)}">سجّل تغيير</button>` : ''}</td></tr>`; }).join('')}</tbody></table></div></section>`).join('') || U.empty('حدد جدول الصيانة لكل عربية من "إعداد" في صفحة العربيات.'));
       } else if (state.tab === 'migrate') body = TP.fleetMigrate ? TP.fleetMigrate.html() : '';
       root.innerHTML = `<section class="card"><div class="chips" style="margin-bottom:14px">${tabs.map(([k, l]) => `<button class="chip ${state.tab === k ? 'active' : ''}" data-tab="${k}">${l}${k === 'cars' && D.fleet.some(c => c.req) ? ' <b class="badge">' + D.fleet.filter(c => c.req).length + '</b>' : ''}</button>`).join('')}</div>${body}</section>`;
       const guard = p => p && p.catch && p.catch(e => { console.error(e); TP.toast(TP.errorText(e), 'warn'); });
@@ -377,7 +388,7 @@
       root.querySelectorAll('[data-rmtrip]').forEach(b => b.onclick = () => { const [v, id] = b.dataset.rmtrip.split('|'); guard(removeTrip(v, id)); });
       root.querySelectorAll('[data-sal]').forEach(b => b.onclick = () => { const [p, k] = b.dataset.sal.split('|'); salaryEdit(p, k); });
       root.querySelectorAll('[data-sald]').forEach(b => b.onclick = () => salaryDetails(b.dataset.sald));
-      { const r = root.querySelector('#mRep'); if (r) r.onclick = () => TP.maintReport.open({ cars: cars().filter(x => x.model), vehicleOf, driverOf, plan: plan(), maintOf, today: today() }); }
+      { const r = root.querySelector('#mRep'); if (r) r.onclick = () => TP.maintReport.open({ cars: cars().filter(x => x.model).map(liveCar), vehicleOf, driverOf, plan: plan(), maintOf, today: today() }); }
       root.querySelectorAll('[data-part]').forEach(b => b.onclick = () => { const [v, k] = b.dataset.part.split('|'); partDone(v, k); });
       const mp = root.querySelector('#mPlan'); if (mp) mp.onclick = editPlan;
       const dt = root.querySelector('#dlTrips'); if (dt) dt.onclick = tripsReport;
