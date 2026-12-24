@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>كشف الرادارات — تصميم</title>
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#000;font-family:Cairo,sans-serif;color:#fff;overflow:hidden}
+#map{position:absolute;inset:0}
+.shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.55) 0%,rgba(0,0,0,0) 28%,rgba(0,0,0,0) 62%,rgba(0,0,0,.75) 100%)}
+.alert{position:absolute;top:14px;right:12px;left:12px;display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:18px;
+ background:linear-gradient(135deg,#d7261e,#8e1410);box-shadow:0 10px 30px rgba(215,38,30,.45);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 10px 40px rgba(255,60,50,.75)}}
+.alert .ic{width:52px;height:52px;border-radius:14px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;font-size:28px}
+.alert .d{font-size:34px;font-weight:800;line-height:1}.alert .d small{font-size:14px;font-weight:600}
+.alert b{display:block;font-size:17px}.alert span{font-size:13px;opacity:.9}
+.next{position:absolute;top:104px;right:12px;display:flex;flex-direction:column;gap:6px}
+.next div{background:rgba(15,15,18,.78);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:6px 12px;font-size:13px}
+.next i{font-style:normal;color:#f2c14e}
+.spd{position:absolute;bottom:108px;right:16px;width:118px;height:118px;border-radius:50%;background:radial-gradient(circle at 50% 35%,#2b2b30,#0c0c0e);
+ border:3px solid #c9a24d;box-shadow:0 0 0 6px rgba(201,162,77,.18),0 12px 30px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;justify-content:center}
+.spd .v{font-size:44px;font-weight:800;line-height:1}.spd small{font-size:12px;opacity:.7}
+.lim{position:absolute;bottom:130px;right:146px;width:62px;height:62px;border-radius:50%;background:#fff;border:7px solid #e0261d;color:#111;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800}
+.eta{position:absolute;bottom:132px;left:14px;background:rgba(15,15,18,.78);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.12);border-radius:14px;padding:8px 12px;text-align:center}
+.eta b{display:block;font-size:20px;color:#7ee29a}.eta span{font-size:12px;opacity:.8}
+.bar{position:absolute;bottom:0;right:0;left:0;padding:12px 12px 18px;display:grid;grid-template-columns:2fr 1fr;gap:10px;background:linear-gradient(0deg,rgba(0,0,0,.9),rgba(0,0,0,0))}
+.bar button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:16px;padding:15px}
+.rep{background:linear-gradient(135deg,#e8c56b,#b88a2c);color:#2a1214}.cls{background:rgba(255,255,255,.14);color:#fff}
+.car{position:absolute;left:50%;top:75%;width:0;height:0;transform:translate(-50%,-60%);border-left:20px solid transparent;border-right:20px solid transparent;border-bottom:46px solid #fff;filter:drop-shadow(0 0 14px rgba(201,162,77,.95)) drop-shadow(0 6px 6px rgba(0,0,0,.6))}
+.maplibregl-ctrl-attrib{font-size:9px;opacity:.5}
+</style></head><body>
+<div id="map"></div><div class="shade"></div>
+<div class="alert"><div class="ic">📡</div><div class="d">350<small> م</small></div><div><b>رادار سرعة 90</b><span>طريق القاهرة – السويس · هدّي السرعة</span></div></div>
+<div class="next"><div>⚠️ <i>مطب</i> بعد 1.2 كم</div><div>🚗 <i>زحمة</i> بعد 4 كم · +6 د</div><div>💥 <i>حادثة</i> بعد 9 كم (بلاغ كابتن)</div></div>
+<div class="car"></div><div class="lim">90</div>
+<div class="spd"><div class="v" id="v">87</div><small>كم/س</small></div>
+<div class="eta"><b>32 د</b><span>للوصول · 28 كم</span></div>
+<div class="bar"><button class="rep">بلّغ: رادار · مطب · حادثة</button><button class="cls">قفل</button></div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+const route=[[31.420,30.105],[31.470,30.118],[31.520,30.135],[31.575,30.152],[31.630,30.170],[31.690,30.190],[31.745,30.290]];
+const map=new maplibregl.Map({container:'map',attributionControl:{compact:true},
+ style:{version:8,glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  sources:{sat:{type:'raster',tiles:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],tileSize:256,maxzoom:19,attribution:'Esri'},
+   ofm:{type:'vector',url:'https://tiles.openfreemap.org/planet'}},
+  layers:[{id:'sat',type:'raster',source:'sat',paint:{'raster-saturation':-0.25,'raster-brightness-max':0.75,'raster-contrast':0.15}}]},
+ center:route[1],zoom:16.4,pitch:70,bearing:68,interactive:false});
+map.setPadding({top:innerHeight*0.5,bottom:0,left:0,right:0});
+map.on('load',()=>{
+ map.addLayer({id:'bld',type:'fill-extrusion',source:'ofm','source-layer':'building',minzoom:14,paint:{'fill-extrusion-color':'#d9c9a8','fill-extrusion-height':['coalesce',['get','render_height'],12],'fill-extrusion-opacity':0.85}});
+ map.addSource('r',{type:'geojson',data:{type:'Feature',geometry:{type:'LineString',coordinates:route}}});
+ map.addLayer({id:'rg',type:'line',source:'r',paint:{'line-color':'#c9a24d','line-width':22,'line-blur':10,'line-opacity':.55}});
+ map.addLayer({id:'rl',type:'line',source:'r',paint:{'line-color':'#ffd76a','line-width':9}});
+ const pin=(lng,lat,html)=>{const e=document.createElement('div');e.innerHTML=html;new maplibregl.Marker({element:e}).setLngLat([lng,lat]).addTo(map)};
+ pin(31.4725,30.1186,'<div style="width:38px;height:38px;border-radius:50%;background:#e0261d;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 0 18px #e0261d">📡</div>');
+ let t=0;const go=()=>{t+=0.00002;const a=route[0],b=route[1];map.jumpTo({center:[31.4555+t*(b[0]-a[0])*20,30.1142+t*(b[1]-a[1])*20]});document.getElementById('v').textContent=85+Math.round(Math.sin(t*900)*3);if(t<0.05)requestAnimationFrame(go)};go();
+});
+</script></body></html>
