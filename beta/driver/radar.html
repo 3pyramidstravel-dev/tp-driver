@@ -39,6 +39,8 @@ html,body{margin:0;height:100%;background:#000;font-family:Cairo,sans-serif;colo
 <div class="say"><button data-s="انتبه يا كابتن… رادار سرعة تسعين، بعد تلاتمية وخمسين متر. هدّي السرعة.">🔊 رادار</button><button data-s="انتبه… مطب، بعد مية متر. هدّي.">🔊 مطب</button><button data-s="زحمة قدامك، بعد أربعة كيلو. الطريق هياخد ست دقايق زيادة.">🔊 زحمة</button><button data-s="حادثة على الطريق، بعد تسعة كيلو. خلّي بالك، وخليك في الحارة اليمين.">🔊 حادثة</button><button data-s="سرعتك أعلى من المسموح. المسموح تسعين.">🔊 سرعة زايدة</button></div>
 <div class="eta"><b>32 د</b><span>للوصول · 28 كم</span></div>
 <div class="bar"><button class="rep">بلّغ: رادار · مطب · حادثة</button><button class="cls">قفل</button></div>
+<script src="../shared/firebase-config.js"></script><script src="../shared/core.js"></script><script src="../shared/i18n.js"></script>
+<script src="../shared/voice.js"></script><script src="../shared/gvoice.js"></script><script src="../shared/fb.js"></script>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 const route=[[31.420,30.105],[31.470,30.118],[31.520,30.135],[31.575,30.152],[31.630,30.170],[31.690,30.190],[31.745,30.290]];
@@ -56,10 +58,15 @@ map.on('load',()=>{
  map.addLayer({id:'rl',type:'line',source:'r',paint:{'line-color':'#ffd76a','line-width':9}});
  const pin=(lng,lat,html)=>{const e=document.createElement('div');e.innerHTML=html;new maplibregl.Marker({element:e}).setLngLat([lng,lat]).addTo(map)};
  pin(31.4725,30.1186,'<div style="width:38px;height:38px;border-radius:50%;background:#e0261d;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 0 18px #e0261d">📡</div>');
- let t=0;const go=()=>{t+=0.00002;const a=route[0],b=route[1];map.jumpTo({center:[31.4555+t*(b[0]-a[0])*20,30.1142+t*(b[1]-a[1])*20]});document.getElementById('v').textContent=85+Math.round(Math.sin(t*900)*3);if(t<0.05)requestAnimationFrame(go)};go();
+ const pts=route.slice(0,4);let seg=0,f=0;
+ const brg=(a,b)=>{const r=Math.PI/180,y=Math.sin((b[0]-a[0])*r)*Math.cos(b[1]*r),x=Math.cos(a[1]*r)*Math.sin(b[1]*r)-Math.sin(a[1]*r)*Math.cos(b[1]*r)*Math.cos((b[0]-a[0])*r);return (Math.atan2(y,x)/r+360)%360};
+ const go=()=>{const a=pts[seg],b=pts[seg+1];f+=0.0009;if(f>=1){f=0;seg=(seg+1)%(pts.length-1)}
+  map.jumpTo({center:[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f],bearing:brg(a,b)});
+  document.getElementById('v').textContent=85+Math.round(Math.sin(Date.now()/900)*3);requestAnimationFrame(go)};go();
 });
 
+TP.fb.load().catch(()=>{});
 // voice samples: a two-tone chime, then the sentence slow and clear (the real app speaks it with the natural voice)
 function chime(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[[880,0],[1320,.18]].forEach(([f,t])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.4,a.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+t+.3);o.connect(g).connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+.32)})}catch(e){}}
-document.querySelectorAll('.say button').forEach(b=>b.onclick=()=>{chime();setTimeout(()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(b.dataset.s);u.lang='ar-EG';u.rate=.9;const v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)},650)});
+document.querySelectorAll('.say button').forEach(b=>b.onclick=()=>{chime();setTimeout(()=>TP.voice.speak(b.dataset.s,{urgent:false}),650)});
 </script></body></html>
