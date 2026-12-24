@@ -27,6 +27,8 @@ html,body{margin:0;height:100%;background:#000;font-family:Cairo,sans-serif;colo
 .bar button{font:inherit;font-size:16px;font-weight:700;border:0;border-radius:16px;padding:15px}
 .rep{background:linear-gradient(135deg,#e8c56b,#b88a2c);color:#2a1214}.cls{background:rgba(255,255,255,.14);color:#fff}
 .car{position:absolute;left:50%;top:75%;width:0;height:0;transform:translate(-50%,-60%);border-left:20px solid transparent;border-right:20px solid transparent;border-bottom:46px solid #fff;filter:drop-shadow(0 0 14px rgba(201,162,77,.95)) drop-shadow(0 6px 6px rgba(0,0,0,.6))}
+.say{position:absolute;top:240px;right:12px;display:flex;flex-direction:column;gap:6px}
+.say button{font:inherit;font-size:13px;border:1px solid rgba(201,162,77,.6);background:rgba(15,15,18,.85);color:#f2c14e;border-radius:12px;padding:6px 12px}
 .maplibregl-ctrl-attrib{font-size:9px;opacity:.5}
 </style></head><body>
 <div id="map"></div><div class="shade"></div>
@@ -34,6 +36,7 @@ html,body{margin:0;height:100%;background:#000;font-family:Cairo,sans-serif;colo
 <div class="next"><div>⚠️ <i>مطب</i> بعد 1.2 كم</div><div>🚗 <i>زحمة</i> بعد 4 كم · +6 د</div><div>💥 <i>حادثة</i> بعد 9 كم (بلاغ كابتن)</div></div>
 <div class="car"></div><div class="lim">90</div>
 <div class="spd"><div class="v" id="v">87</div><small>كم/س</small></div>
+<div class="say"><button data-s="انتبه يا كابتن… رادار سرعة تسعين، بعد تلاتمية وخمسين متر. هدّي السرعة.">🔊 رادار</button><button data-s="انتبه… مطب، بعد مية متر. هدّي.">🔊 مطب</button><button data-s="زحمة قدامك، بعد أربعة كيلو. الطريق هياخد ست دقايق زيادة.">🔊 زحمة</button><button data-s="حادثة على الطريق، بعد تسعة كيلو. خلّي بالك، وخليك في الحارة اليمين.">🔊 حادثة</button><button data-s="سرعتك أعلى من المسموح. المسموح تسعين.">🔊 سرعة زايدة</button></div>
 <div class="eta"><b>32 د</b><span>للوصول · 28 كم</span></div>
 <div class="bar"><button class="rep">بلّغ: رادار · مطب · حادثة</button><button class="cls">قفل</button></div>
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
@@ -55,4 +58,8 @@ map.on('load',()=>{
  pin(31.4725,30.1186,'<div style="width:38px;height:38px;border-radius:50%;background:#e0261d;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 0 18px #e0261d">📡</div>');
  let t=0;const go=()=>{t+=0.00002;const a=route[0],b=route[1];map.jumpTo({center:[31.4555+t*(b[0]-a[0])*20,30.1142+t*(b[1]-a[1])*20]});document.getElementById('v').textContent=85+Math.round(Math.sin(t*900)*3);if(t<0.05)requestAnimationFrame(go)};go();
 });
+
+// voice samples: a two-tone chime, then the sentence slow and clear (the real app speaks it with the natural voice)
+function chime(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[[880,0],[1320,.18]].forEach(([f,t])=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,a.currentTime+t);g.gain.exponentialRampToValueAtTime(.4,a.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+t+.3);o.connect(g).connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+.32)})}catch(e){}}
+document.querySelectorAll('.say button').forEach(b=>b.onclick=()=>{chime();setTimeout(()=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(b.dataset.s);u.lang='ar-EG';u.rate=.9;const v=speechSynthesis.getVoices().find(v=>/^ar/i.test(v.lang));if(v)u.voice=v;speechSynthesis.speak(u)},650)});
 </script></body></html>
