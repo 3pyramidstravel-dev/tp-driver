@@ -47,6 +47,30 @@ final class Perms {
       + ",\"ttsAr\":" + (ar < 0 ? "null" : ar == 1 ? "true" : "false") + ",\"at\":" + System.currentTimeMillis() + "}";
   }
 
+  /** (v9) the car's place now (the phone's last fix) → devices/{uid}.loc, for "العربيات دلوقتي" in the Control Tower */
+  @SuppressWarnings("MissingPermission")
+  static void reportLoc(Context c) {
+    try {
+      android.location.LocationManager lm = (android.location.LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
+      android.location.Location best = null;
+      for (String pr : new String[] { "gps", "network", "fused" }) {
+        try { android.location.Location l = lm.getLastKnownLocation(pr); if (l != null && (best == null || l.getTime() > best.getTime())) best = l; } catch (Exception ignored) { }
+      }
+      if (best == null || System.currentTimeMillis() - best.getTime() > 30 * 60000L) return;
+      String tk = Store.token(c), uid = Store.p(c).getString("uid", "");
+      if (tk == null || uid.isEmpty()) return;
+      org.json.JSONObject m = new org.json.JSONObject()
+        .put("lat", new org.json.JSONObject().put("doubleValue", Math.round(best.getLatitude() * 1e5) / 1e5))
+        .put("lng", new org.json.JSONObject().put("doubleValue", Math.round(best.getLongitude() * 1e5) / 1e5))
+        .put("sp", new org.json.JSONObject().put("integerValue", String.valueOf(best.hasSpeed() ? Math.round(best.getSpeed() * 3.6) : 0)))
+        .put("hd", new org.json.JSONObject().put("integerValue", String.valueOf(best.hasBearing() ? Math.round(best.getBearing()) : -1)))
+        .put("at", new org.json.JSONObject().put("integerValue", String.valueOf(best.getTime())))
+        .put("src", new org.json.JSONObject().put("stringValue", "tracker"));
+      String body = new org.json.JSONObject().put("fields", new org.json.JSONObject().put("loc", new org.json.JSONObject().put("mapValue", new org.json.JSONObject().put("fields", m)))).toString();
+      Store.http("PATCH", Store.FS + "/devices/" + uid + "?updateMask.fieldPaths=loc", body, tk);
+    } catch (Exception ignored) { }
+  }
+
   /** whether the phone can speak Arabic (Google TTS voice data installed) — kept in prefs, checked at most every 6 h */
   static void checkTts(Context c) {
     if (System.currentTimeMillis() - Store.p(c).getLong("ttsAt", 0) < 6 * 3600000L) return;

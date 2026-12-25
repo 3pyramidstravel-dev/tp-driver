@@ -121,6 +121,10 @@
       if (isFinite(p.coords.speed) && p.coords.speed !== null && p.coords.speed >= 0) st.speed = st.speed ? st.speed * 0.6 + p.coords.speed * 3.6 * 0.4 : p.coords.speed * 3.6;
       else if (lf && f.t - lf.t >= 5000 && f.acc < 80) { const v = O.dist(lf, f) / ((f.t - lf.t) / 1000) * 3.6; if (v < 150) st.speed = st.speed ? st.speed * 0.6 + v * 0.4 : v; }
       speedCheck();
+      // (25 Dec) "العربيات دلوقتي" in the Control Tower: the phone's place every 2 minutes (every 20 s on a trip)
+      { const u = TP.fb.user(), gap = Object.keys(st.rt || {}).length ? 20000 : 120000;
+        if (u && f.acc < 200 && (!st.locSent || f.t - st.locSent >= gap)) { st.locSent = f.t;
+          TP.fb.update('devices/' + u.uid, { loc: { lat: Math.round(f.lat * 1e5) / 1e5, lng: Math.round(f.lng * 1e5) / 1e5, sp: Math.round(st.speed || 0), hd: isFinite(p.coords.heading) && p.coords.heading !== null ? Math.round(p.coords.heading) : -1, at: f.t, src: 'app' } }).catch(() => {}); } }
       if (!lf || f.t - lf.t >= 5000) st.lastFix = f;
       const was = st.gps; st.gps = 'ok';
       if (was !== 'ok') renderStatus();

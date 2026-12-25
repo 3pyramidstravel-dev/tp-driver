@@ -1,2 +1,2 @@
 package com.threepyramids.tracker;
-final class BuildConfigVer { static final int V = 8; }
+final class BuildConfigVer { static final int V = 9; }

@@ -16,7 +16,8 @@ public class Tick extends BroadcastReceiver {
         boolean ok = MainActivity.allSet(c);
         Store.report(c, "{\"ok\":" + ok + ",\"seen\":" + System.currentTimeMillis() + ",\"ver\":" + BuildConfigVer.V + "}");
         AlarmActivity.arm(c);   // (v7) the phone's own wake-up alarm
-        try { Store.report(c, "{\"perms\":" + Perms.json(c) + "}"); } catch (Exception ignored) { }   // (v8) the phone's real settings
+        try { Store.report(c, "{\"perms\":" + Perms.json(c) + "}"); } catch (Exception ignored) { }
+        Perms.reportLoc(c);   // (v9) where the car is now   // (v8) the phone's real settings
         if (ok && !TrackService.running && !Store.wanted(c).isEmpty()) Store.startTracking(c);
       } finally { pr.finish(); }
     }).start();

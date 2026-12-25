@@ -6,10 +6,20 @@
 (function (TP) {
   'use strict';
   const { esc } = TP;
-  const st = { list: [], unsub: null, pos: {}, rt: {}, people: {}, map: null, marks: {}, fitted: false };
+  const st = { list: [], unsub: null, pos: {}, rt: {}, people: {}, map: null, marks: {}, fitted: false, devs: [], unsubD: null, dmarks: {}, follow: null };
   const SKIP = ['cancelled', 'done'];
 
+  // (25 Dec) "العربيات دلوقتي": every captain's last place (his phone every 2 min, the tracker every 10 min)
+  function subDevs() {
+    if (st.unsubD) return;
+    st.unsubD = TP.fb.onCol('devices', { where: [['active', '==', true]] }, l => {
+      st.devs = l.filter(d => d.personId && d.loc && isFinite(d.loc.lat) && TP.now() - (d.loc.at || 0) < 24 * 3600000);
+      st.devs.forEach(d => { if (st.people[d.personId] === undefined) { st.people[d.personId] = null; TP.fb.get('people/' + d.personId).then(p => { st.people[d.personId] = p || {}; draw(); }).catch(() => {}); } });
+      draw();
+    }, () => {});
+  }
   function sub() {
+    subDevs();
     if (st.unsub) return;
     st.unsub = TP.fb.onCol('missions', { where: [['day', '==', TP.dayKey()]] }, l => {
       st.list = l.filter(m => !SKIP.includes(m.status) && (m.customers || []).some(c => c.h));
@@ -40,6 +50,16 @@
       ['الموبايل', dr.phone ? `<a href="${esc(TP.telLink ? TP.telLink(dr.phone) : 'tel:' + dr.phone)}">${esc(dr.phone)}</a>` : '—']];
     return `<div dir="rtl" style="font:600 13px Cairo,sans-serif;line-height:1.9;min-width:200px">${rows.map(r => `<div style="display:flex;justify-content:space-between;gap:12px"><span style="color:#6b6760">${esc(r[0])}</span><b>${r[0] === 'الموبايل' ? r[1] : esc(r[1])}</b></div>`).join('')}</div>`;
   }
+  function devInfo(pid) {
+    const ds = st.devs.filter(d => d.personId === pid).sort((a, b) => b.loc.at - a.loc.at), d = ds[0]; if (!d) return '';
+    const pr = st.people[pid] || {}, v = TP.q && TP.q.vehicle ? TP.q.vehicle(pr.vehicleId) || {} : {}, ago = Math.round((TP.now() - d.loc.at) / 60000);
+    const trip = st.list.find(m => m.driverId === pid);
+    const rows = [['الكابتن', (pr.code ? pr.code + ' · ' : '') + (pr.name || '—')], ['العربية', [v.model, v.plate].filter(Boolean).join(' — ') || '—'],
+      ['السرعة', (d.loc.sp || 0) + ' كم/س'], ['الحالة', (d.loc.sp || 0) >= 8 && ago < 15 ? 'ماشية' : 'واقفة'], ['آخر تحديث', ago < 1 ? 'دلوقتي' : ago < 60 ? 'من ' + ago + ' د' : 'من ' + Math.round(ago / 60) + ' س'],
+      ['المصدر', d.loc.src === 'tracker' ? 'برنامج التتبع' : 'تطبيق السواق'], ['مشوار النهارده', trip ? ((trip.from && trip.from.name) || '') + ' ← ' + ((trip.to && trip.to.name) || '') : 'مفيش'],
+      ['الموبايل', pr.phone ? `<a href="${esc('tel:' + pr.phone)}">${esc(pr.phone)}</a>` : '—']];
+    return `<div dir="rtl" style="font:600 13px Cairo,sans-serif;line-height:1.9;min-width:210px">${rows.map(r => `<div style="display:flex;justify-content:space-between;gap:12px"><span style="color:#6b6760">${esc(r[0])}</span><span>${r[0] === 'الموبايل' ? r[1] : esc(r[1])}</span></div>`).join('')}</div>`;
+  }
   function draw() {
     const L = window.L; if (!L || !st.map) return;
     const pts = [];
@@ -53,6 +73,24 @@
       if (!mk) { mk = st.marks[m.id] = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html, iconSize: [58, 58], iconAnchor: [29, 29] }) }).addTo(st.map); mk.bindPopup(() => info(m)); }
       else { mk.setLatLng([p.lat, p.lng]); mk.setIcon(L.divIcon({ className: '', html, iconSize: [58, 58], iconAnchor: [29, 29] })); if (mk.isPopupOpen()) mk.setPopupContent(info(m)); }
     });
+    const onTrip = new Set(st.list.filter(m => { const p = st.pos[hOf(m)]; return p && p.at && TP.now() - p.at < 180000; }).map(m => m.driverId));
+    const best = {};
+    st.devs.forEach(d => { if (!best[d.personId] || d.loc.at > best[d.personId].loc.at) best[d.personId] = d; });
+    Object.keys(st.dmarks).forEach(pid => { if (!best[pid] || onTrip.has(pid)) { st.map.removeLayer(st.dmarks[pid]); delete st.dmarks[pid]; } });
+    Object.values(best).forEach(d => {
+      if (onTrip.has(d.personId)) return;
+      const pr = st.people[d.personId] || {}, age = TP.now() - d.loc.at, moving = (d.loc.sp || 0) >= 8 && age < 15 * 60000;
+      const col = moving ? '#1f9d55' : age < 30 * 60000 ? '#c9a24d' : '#8a8a8a';
+      pts.push([d.loc.lat, d.loc.lng]);
+      const html = `<div style="display:flex;flex-direction:column;align-items:center"><div style="width:34px;height:34px;border-radius:50%;background:${col};border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font-size:16px">🚗</div><div style="margin-top:2px;background:#fff;border-radius:8px;padding:0 6px;font:700 11px Cairo,sans-serif;color:#2a1214;box-shadow:0 1px 4px rgba(0,0,0,.3);white-space:nowrap">${esc(pr.code || '')} ${esc((pr.name || '').split(' ')[0])}</div></div>`;
+      const icon = L.divIcon({ className: '', html, iconSize: [90, 56], iconAnchor: [45, 18] });
+      let mk = st.dmarks[d.personId];
+      if (!mk) { mk = st.dmarks[d.personId] = L.marker([d.loc.lat, d.loc.lng], { icon }).addTo(st.map); mk.bindPopup(() => devInfo(d.personId)); }
+      else { mk.setLatLng([d.loc.lat, d.loc.lng]); mk.setIcon(icon); if (mk.isPopupOpen()) mk.setPopupContent(devInfo(d.personId)); }
+    });
+    if (st.follow) { const mk = st.marks[st.follow]; if (mk) st.map.panTo(mk.getLatLng(), { animate: true }); }
+    const cnt = document.getElementById('liveCount');
+    if (cnt) cnt.textContent = `${Object.keys(best).length} عربية على الخريطة · ${onTrip.size} في رحلة دلوقتي`;
     if (!st.fitted && pts.length) { st.fitted = true; if (pts.length > 1) st.map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); else st.map.setView(pts[0], 14); }
     const ls = document.getElementById('liveList');
     if (ls) ls.innerHTML = listHtml();
@@ -65,24 +103,28 @@
   TP.views = TP.views || {};
   TP.views.live = {
     deps: null,
-    leave() { if (st.unsub) st.unsub(); Object.values(st.rt).forEach(u => { try { u(); } catch (e) { /* gone */ } }); Object.assign(st, { list: [], unsub: null, pos: {}, rt: {}, map: null, marks: {}, fitted: false }); },
+    leave() { if (st.unsub) st.unsub(); if (st.unsubD) st.unsubD(); Object.values(st.rt).forEach(u => { try { u(); } catch (e) { /* gone */ } }); Object.assign(st, { list: [], unsub: null, pos: {}, rt: {}, map: null, marks: {}, fitted: false, devs: [], unsubD: null, dmarks: {}, follow: null }); },
     render(root) {
       sub();
-      root.innerHTML = `<section class="card"><div class="card-head"><h3>متابعة الرحلات — لايف</h3><span class="muted small">دوس على أي عربية تشوف كل بياناتها</span></div>
+      root.innerHTML = `<section class="card"><div class="card-head"><h3>العربيات دلوقتي</h3><span class="muted small" id="liveCount">دوس على أي عربية تشوف كل بياناتها</span><button type="button" class="btn btn-ghost btn-sm" id="liveSat">🛰️ قمر صناعي</button></div><p class="small muted" style="margin:-4px 0 8px">🟢 ماشية · 🟡 واقفة من قريب · ⚪ آخر مكان معروف · 🚘 في رحلة (لايف)</p>
         <div id="liveMap" style="height:62vh;min-height:360px;border-radius:16px;overflow:hidden;border:1px solid var(--line)"></div></section>
-        <section class="card"><div class="card-head"><h3>رحلات النهارده</h3></div><div id="liveList">${listHtml()}</div></section>`;
+        <section class="card"><div class="card-head"><h3>رحلات النهارده — دوس على رحلة تتابعها لايف</h3></div><div id="liveList">${listHtml()}</div></section>`;
       leaflet().then(() => {
         const L = window.L, el = document.getElementById('liveMap'); if (!el) return;
         if (st.map) { try { st.map.remove(); } catch (e) { /* old map */ } st.map = null; }
         if (el._leaflet_id) return;   // this container already has the map
         st.map = L.map(el, { zoomControl: true }).setView([30.06, 31.4], 10); st.marks = {}; st.fitted = false;
         try { st.map.attributionControl.setPrefix(false); } catch (e) { /* old */ }
-        const K = window.TP_TOMTOM_KEY;
-        (K ? L.tileLayer('https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: 512, zoomOffset: -1, maxZoom: 20, attribution: '© TomTom' })
+        const K = window.TP_TOMTOM_KEY, hd = (window.devicePixelRatio || 1) > 1.5;
+        const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' });
+        st.base = (K ? L.tileLayer('https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: 512, detectRetina: hd, zoomOffset: -1, maxZoom: 20, attribution: '© TomTom' })
            : L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' })).addTo(st.map);
+        const sb = document.getElementById('liveSat');
+        if (sb) sb.onclick = () => { const on = st.map.hasLayer(sat); if (on) { st.map.removeLayer(sat); st.base.addTo(st.map); sb.textContent = '🛰️ قمر صناعي'; } else { st.map.removeLayer(st.base); sat.addTo(st.map); sb.textContent = '🗺️ خريطة'; } };
+        st.map.on('dragstart', () => { st.follow = null; });
         draw();
       }).catch(e => { console.warn('live map', e); const el = document.getElementById('liveMap'); if (el) el.innerHTML = '<p class="muted" style="padding:20px">الخريطة مش عارفة تفتح — جرّب تاني.</p>'; });
-      root.addEventListener('click', e => { const b = e.target.closest('[data-live]'); if (!b || !st.map) return; const mk = st.marks[b.dataset.live]; if (mk) { st.map.setView(mk.getLatLng(), 16); mk.openPopup(); } else TP.toast('العربية دي مفيش لها إشارة دلوقتي', 'warn'); });
+      root.addEventListener('click', e => { const b = e.target.closest('[data-live]'); if (!b || !st.map) return; const mk = st.marks[b.dataset.live]; if (mk) { st.follow = b.dataset.live; st.map.setView(mk.getLatLng(), 16); mk.openPopup(); TP.toast('بتتابع الرحلة لايف — حرّك الخريطة علشان توقف المتابعة'); } else TP.toast('العربية دي مفيش لها إشارة دلوقتي', 'warn'); });
     }
   };
 })(window.TP = window.TP || {});

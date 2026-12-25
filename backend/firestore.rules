@@ -310,7 +310,8 @@ service cloud.firestore {
         // the device itself reports presence & health only
         || (signedIn() && request.auth.uid == uid && resource.data.active == true
             && changed().hasOnly(['lastSeen', 'battery', 'appVersion', 'platform',
-                                  'alarmOk', 'permsOk', 'screen', 'fcm', 'fcmAt', 'label', 'gmail'])
+                                  'alarmOk', 'permsOk', 'screen', 'fcm', 'fcmAt', 'label', 'gmail', 'loc'])
+            && (!('loc' in changed()) || (request.resource.data.loc is map && request.resource.data.loc.keys().hasOnly(['lat', 'lng', 'sp', 'hd', 'at', 'src']) && request.resource.data.loc.lat is number && request.resource.data.loc.lng is number))
             && (!('gmail' in changed()) || (request.resource.data.gmail is string && request.resource.data.gmail.size() <= 120))
             && (!('label' in changed()) || (request.resource.data.label is map
                 && request.resource.data.label.keys().hasOnly(['type', 'brand', 'name'])
