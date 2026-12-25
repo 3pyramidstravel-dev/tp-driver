@@ -68,7 +68,7 @@
       if (!p || !isFinite(p.lat)) return;   // (25 Dec) a missing point keeps the car where it was — it no longer vanishes
       pts.push([p.lat, p.lng]);
       const deg = isFinite(Number(p.hd)) ? Number(p.hd) : 0;
-      const html = `<div style="position:relative;width:44px;height:44px"><div style="position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,rgba(201,162,77,.55),rgba(201,162,77,0) 70%)"></div><div data-rot style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(${deg}deg);transition:transform .8s"><img src="../c/car.png?v=1" width="21" height="41" alt="" style="filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))"></div></div>`;
+      const html = `<div style="position:relative;width:44px;height:44px"><div style="position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,rgba(201,162,77,.55),rgba(201,162,77,0) 70%)"></div><div data-rot style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(${deg}deg);transition:transform .8s"><img src="../c/car-white.png?v=1" width="21" height="41" alt="" style="filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))"></div></div>`;
       let mk = st.marks[m.id];
       if (!mk) { mk = st.marks[m.id] = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html, iconSize: [44, 44], iconAnchor: [22, 22] }) }).addTo(st.map); mk.bindPopup(() => info(m)); mk.on('click', () => { st.follow = m.id; }); mk._p = p.at; mk._t = Date.now(); }
       else {

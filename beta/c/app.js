@@ -102,7 +102,7 @@
   }
   // the car seen from above (company colours) and the customer's pin
   // (20 Dec) a real top view of our black Mercedes V-Class, front at the top (it turns with the drive)
-  const CAR_SVG = '<div class="c-carwrap"><div class="c-halo"></div><div class="c-car"><img src="car.png?v=1" alt="" width="21" height="41" draggable="false"></div></div>';
+  const CAR_SVG = '<div class="c-carwrap"><div class="c-halo"></div><div class="c-car"><img src="car-white.png?v=1" alt="" width="21" height="41" draggable="false"></div></div>';
   const PIN_SVG = '<svg viewBox="0 0 34 44" width="34" height="44" aria-hidden="true"><path d="M17 43s14-14.6 14-25.5A14 14 0 0 0 3 17.5C3 28.4 17 43 17 43z" fill="#c3853c" stroke="#fff" stroke-width="2"/><circle cx="17" cy="17.5" r="5.5" fill="#5e1e15"/></svg>';
   const bearing = (a, b) => { const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r); return (Math.atan2(y, x) / r + 360) % 360; };
   /** the real road from the car to the target (free OSRM, at most once a minute); falls back to the dashed line */
