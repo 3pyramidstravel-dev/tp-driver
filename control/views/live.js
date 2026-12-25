@@ -42,7 +42,7 @@
   function info(m) {
     const p = st.pos[hOf(m)], dr = st.people[m.driverId] || {}, c = m.customers[0] || {};
     const kmh = p && isFinite(Number(p.kmh)) ? Math.round(Number(p.kmh)) : null;
-    const ago = p && p.at ? Math.round((TP.now() - p.at) / 1000) : null;
+    const ago = p && p.at ? Math.max(0, Math.round((TP.now() - p.at) / 1000)) : null;
     const start = (m.events && m.events.start && m.events.start.at) || null, mins = start ? Math.round((TP.now() - start) / 60000) : null;
     const rows = [['الكابتن', (dr.code ? dr.code + ' · ' : '') + (dr.name || '—')], ['الضيف', c.name || '—'], ['من', (m.from && m.from.name) || '—'], ['إلى', (m.to && m.to.name) || '—'],
       ['السرعة', kmh === null ? '—' : kmh + ' كم/س' + (kmh > 120 ? ' ⚠️' : '')], ['الحالة', kmh !== null && kmh >= 5 ? 'متحركة' : 'واقفة'],
@@ -65,13 +65,25 @@
     const pts = [];
     st.list.forEach(m => {
       const h = hOf(m), p = st.pos[h];
-      if (!p || !isFinite(p.lat)) { if (st.marks[m.id]) { st.map.removeLayer(st.marks[m.id]); delete st.marks[m.id]; } return; }
+      if (!p || !isFinite(p.lat)) return;   // (25 Dec) a missing point keeps the car where it was — it no longer vanishes
       pts.push([p.lat, p.lng]);
       const deg = isFinite(Number(p.hd)) ? Number(p.hd) : 0;
-      const html = `<div style="position:relative;width:44px;height:44px"><div style="position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,rgba(201,162,77,.55),rgba(201,162,77,0) 70%)"></div><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(${deg}deg);transition:transform .8s"><img src="../c/car.png?v=1" width="21" height="41" alt="" style="filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))"></div></div>`;
+      const html = `<div style="position:relative;width:44px;height:44px"><div style="position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,rgba(201,162,77,.55),rgba(201,162,77,0) 70%)"></div><div data-rot style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(${deg}deg);transition:transform .8s"><img src="../c/car.png?v=1" width="21" height="41" alt="" style="filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))"></div></div>`;
       let mk = st.marks[m.id];
-      if (!mk) { mk = st.marks[m.id] = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html, iconSize: [44, 44], iconAnchor: [22, 22] }) }).addTo(st.map); mk.bindPopup(() => info(m)); }
-      else { mk.setLatLng([p.lat, p.lng]); mk.setIcon(L.divIcon({ className: '', html, iconSize: [44, 44], iconAnchor: [22, 22] })); if (mk.isPopupOpen()) mk.setPopupContent(info(m)); }
+      if (!mk) { mk = st.marks[m.id] = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html, iconSize: [44, 44], iconAnchor: [22, 22] }) }).addTo(st.map); mk.bindPopup(() => info(m)); mk.on('click', () => { st.follow = m.id; }); mk._p = p.at; mk._t = Date.now(); }
+      else {
+        // (25 Dec) glide to the new point over the time between updates (no jumps), turn the car in place (no icon reload)
+        const el = mk.getElement && mk.getElement(), rot = el && el.querySelector('[data-rot]');
+        if (rot) rot.style.transform = 'rotate(' + deg + 'deg)';
+        if (mk._p === p.at) { if (mk.isPopupOpen()) mk.setPopupContent(info(m)); return; }
+        const from = mk.getLatLng(), to = L.latLng(p.lat, p.lng), dur = mk._t ? Math.min(3500, Math.max(900, Date.now() - mk._t)) : 1200, t0 = performance.now();
+        mk._p = p.at; mk._t = Date.now(); cancelAnimationFrame(mk._a);
+        const step = now => { const k = Math.min(1, (now - t0) / dur), c = L.latLng(from.lat + (to.lat - from.lat) * k, from.lng + (to.lng - from.lng) * k);
+          mk.setLatLng(c); if (st.follow === m.id && st.map) st.map.setView(c, st.map.getZoom(), { animate: false });
+          if (k < 1) mk._a = requestAnimationFrame(step); };
+        mk._a = requestAnimationFrame(step);
+        if (mk.isPopupOpen()) mk.setPopupContent(info(m));
+      }
     });
     const onTrip = new Set(st.list.filter(m => { const p = st.pos[hOf(m)]; return p && p.at && TP.now() - p.at < 180000; }).map(m => m.driverId));
     const best = {};
@@ -88,7 +100,6 @@
       if (!mk) { mk = st.dmarks[d.personId] = L.marker([d.loc.lat, d.loc.lng], { icon }).addTo(st.map); mk.bindPopup(() => devInfo(d.personId)); }
       else { mk.setLatLng([d.loc.lat, d.loc.lng]); mk.setIcon(icon); if (mk.isPopupOpen()) mk.setPopupContent(devInfo(d.personId)); }
     });
-    if (st.follow) { const mk = st.marks[st.follow]; if (mk) st.map.panTo(mk.getLatLng(), { animate: true }); }
     const cnt = document.getElementById('liveCount');
     if (cnt) cnt.textContent = `${Object.keys(best).length} عربية على الخريطة · ${onTrip.size} في رحلة دلوقتي`;
     if (!st.fitted && pts.length) { st.fitted = true; if (pts.length > 1) st.map.fitBounds(pts, { padding: [40, 40], maxZoom: 15 }); else st.map.setView(pts[0], 14); }

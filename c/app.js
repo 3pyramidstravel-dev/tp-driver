@@ -132,8 +132,7 @@
       if (kmhIn < 4 && d < 18) return;                      // parked: ignore the drift
     }
     mp.rawAt = raw; mp.rawT = pos.at || TP.now();
-    const dd = O.dist ? O.dist(from, raw) : 999, a = dd < 30 ? 0.55 : 1;
-    const to = { lat: from.lat + (raw.lat - from.lat) * a, lng: from.lng + (raw.lng - from.lng) * a };
+    const to = raw, gapMs = mp.lastMove ? Math.min(3500, Math.max(900, Date.now() - mp.lastMove)) : 1500; mp.lastMove = Date.now();
     const far = Math.abs(to.lat - from.lat) + Math.abs(to.lng - from.lng);
     // (20 Dec) turn the car only on a real move (GPS jitter made it face backwards); the phone's own heading wins when it is driving
     const kmh = Number(pos.kmh) || 0, hd = Number(pos.hd);
@@ -146,11 +145,12 @@
       if (body) body.style.transform = 'rotate(' + mp.deg + 'deg)';
     }
     cancelAnimationFrame(mp.anim);
-    const t0 = performance.now(), dur = far > 0.05 ? 0 : 1900;   // a big jump (first fix, GPS reset): place it at once
+    const t0 = performance.now(), dur = far > 0.05 ? 0 : gapMs;   // a big jump (first fix, GPS reset): place it at once
     const step = now => {
-      const k = dur ? Math.min(1, (now - t0) / dur) : 1, e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      const k = dur ? Math.min(1, (now - t0) / dur) : 1, e = k;
       const cur = { lat: from.lat + (to.lat - from.lat) * e, lng: from.lng + (to.lng - from.lng) * e };
       mp.car.setLatLng([cur.lat, cur.lng]); mp.at = cur;
+      if (mp.m && !(mp.userAt && Date.now() - mp.userAt < 20000)) { try { mp.m.setView([cur.lat, cur.lng], mp.m.getZoom(), { animate: false }); } catch (x) { /* map gone */ } }
       if (mp.line && mp.target && !mp.routed) mp.line.setLatLngs([[cur.lat, cur.lng], [mp.target.lat, mp.target.lng]]);
       if (k < 1) mp.anim = requestAnimationFrame(step);
       else follow(mp, cur);
