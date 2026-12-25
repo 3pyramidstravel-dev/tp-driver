@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Live map — design preview</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;background:#0b0a09;font-family:Inter,sans-serif;color:#f3ead8}
+#map{position:absolute;inset:0;background:#0b0a09}
+.top{position:absolute;top:0;left:0;right:0;z-index:500;padding:14px 16px 26px;background:linear-gradient(180deg,rgba(11,10,9,.92),rgba(11,10,9,0))}
+.top small{letter-spacing:3px;color:#c9a24d;font-size:10px}.top h1{margin:2px 0 0;font:600 24px 'Cormorant Garamond',serif}
+.eta{position:absolute;top:84px;left:16px;z-index:500;background:rgba(18,16,14,.82);border:1px solid rgba(201,162,77,.45);border-radius:14px;padding:8px 14px;backdrop-filter:blur(8px)}
+.eta b{display:block;font-size:22px;color:#e8c56b}.eta span{font-size:11px;opacity:.75}
+.sw{position:absolute;top:84px;right:16px;z-index:500;border:1px solid rgba(201,162,77,.55);background:rgba(18,16,14,.82);color:#e8c56b;border-radius:20px;padding:7px 14px;font:600 12px Inter,sans-serif}
+.card{position:absolute;bottom:0;left:0;right:0;z-index:500;margin:12px;padding:16px;border-radius:20px;background:rgba(18,16,14,.9);border:1px solid rgba(201,162,77,.35);backdrop-filter:blur(10px)}
+.card .r{display:flex;align-items:center;gap:12px}.av{width:46px;height:46px;border-radius:50%;background:#2a241c;border:2px solid #c9a24d;display:flex;align-items:center;justify-content:center;font:600 16px Inter;color:#e8c56b}
+.card b{font-size:16px}.card p{margin:2px 0 0;font-size:12px;opacity:.7}
+.car{position:relative;width:44px;height:44px}
+.car .halo{position:absolute;inset:-10px;border-radius:50%;background:radial-gradient(circle,rgba(201,162,77,.45),rgba(201,162,77,0) 70%);animation:h 2.2s ease-in-out infinite}
+@keyframes h{50%{transform:scale(1.25);opacity:.55}}
+.car img{position:absolute;left:50%;top:50%;width:21px;height:41px;margin:-20px 0 0 -10px;filter:drop-shadow(0 4px 6px rgba(0,0,0,.7));transition:transform .9s linear}
+.leaflet-control-attribution{background:rgba(0,0,0,.4)!important;color:#888!important;font-size:9px}
+.leaflet-control-attribution a{color:#aaa!important}
+</style></head><body>
+<div id="map"></div>
+<div class="top"><small>THREE PYRAMIDS TRAVEL</small><h1>Your driver is on the way</h1></div>
+<div class="eta"><b id="eta">12 min</b><span>Estimated arrival</span></div>
+<button class="sw" id="sw">Satellite</button>
+<div class="card"><div class="r"><div class="av">MS</div><div style="flex:1"><b>Captain Mohamed</b><p>Mercedes V-Class · Black</p></div><div style="font-size:12px;color:#7ee29a">● Live</div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const K='1WcUKieM01Iy2IdjT7ZX4K81ZywA0ekV', hd=(devicePixelRatio||1)>1.5;
+const map=L.map('map',{zoomControl:false,attributionControl:true}).setView([30.0808,31.3425],15);
+map.attributionControl.setPrefix(false);
+const night=L.tileLayer('https://api.tomtom.com/map/1/tile/basic/night/{z}/{x}/{y}.png?tileSize=512&key='+K,{tileSize:512,zoomOffset:-1,detectRetina:hd,maxZoom:20,attribution:'© TomTom'}).addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'© Esri'});
+document.getElementById('sw').onclick=e=>{const on=map.hasLayer(sat);map.removeLayer(on?sat:night);(on?night:sat).addTo(map);e.target.textContent=on?'Satellite':'Map'};
+// a sample road (Nasr City) — the real page uses the driver's live points
+const road=[[30.0745,31.3330],[30.0768,31.3368],[30.0790,31.3402],[30.0808,31.3425],[30.0826,31.3449],[30.0846,31.3478],[30.0861,31.3502]];
+L.polyline(road,{color:'#c9a24d',weight:9,opacity:.25}).addTo(map);
+L.polyline(road,{color:'#e8c56b',weight:4,opacity:.95}).addTo(map);
+L.marker(road[road.length-1],{icon:L.divIcon({className:'',html:'<div style="width:18px;height:18px;border-radius:50%;background:#e8c56b;border:4px solid #0b0a09;box-shadow:0 0 0 2px #e8c56b"></div>',iconSize:[18,18],iconAnchor:[9,9]})}).addTo(map);
+const car=L.marker(road[0],{icon:L.divIcon({className:'',html:'<div class="car"><div class="halo"></div><img id="cimg" src="car.png?v=1" alt=""></div>',iconSize:[44,44],iconAnchor:[22,22]})}).addTo(map);
+// smooth glide between points, turned with the road (what the live page will do with the GPS points)
+const brg=(a,b)=>{const r=Math.PI/180,y=Math.sin((b[1]-a[1])*r)*Math.cos(b[0]*r),x=Math.cos(a[0]*r)*Math.sin(b[0]*r)-Math.sin(a[0]*r)*Math.cos(b[0]*r)*Math.cos((b[1]-a[1])*r);return(Math.atan2(y,x)/r+360)%360};
+let i=0,f=0;(function go(){const a=road[i],b=road[i+1];f+=.004;if(f>=1){f=0;i=(i+1)%(road.length-1)}
+ const p=[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f];car.setLatLng(p);map.panTo(p,{animate:false});
+ const im=document.getElementById('cimg');if(im)im.style.transform='rotate('+brg(a,b)+'deg)';
+ document.getElementById('eta').textContent=Math.max(1,12-Math.round((i+f)*2))+' min';requestAnimationFrame(go)})();
+</script></body></html>
