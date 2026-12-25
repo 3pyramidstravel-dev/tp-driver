@@ -177,6 +177,25 @@
   const WXK = { fog: ['شبورة كثيفة', ['اتحرك بدري 20 دقيقة', 'نور الشبورة والإضاءة المنخفضة', 'ممنوع التخطي على الطريق السريع', 'سرعة لا تزيد عن 60 كم/س']],
     rain: ['أمطار', ['اتحرك بدري 30 دقيقة', 'سرعة أقل ومسافة أمان ضعف', 'شغّل المساحات والإضاءة', 'لو الطريق غرقان بلّغ الإدارة فوراً']],
     dust: ['عاصفة ترابية', ['اقفل الشبابيك وشغّل تكييف داخلي', 'الإضاءة شغالة طول الطريق', 'خلي بالك من الأشجار واللافتات', 'الضيوف: طمّنهم وخليهم في العربية']] };
+  // (25 Dec) speeding report: limit + on/off (public/speed) — the driver app and the tracker (v10) read it
+  let SPC = null;
+  function spHtml() {
+    if (!(TP.session && TP.session.can && TP.session.can('settings.edit'))) return '';
+    if (!SPC) { SPC = { max: 120, on: true, loading: true }; TP.fb.get('public/speed').then(d => { SPC = { max: (d && d.max) || 120, on: !d || d.on !== false }; TP.rerender(); }).catch(() => { SPC = { max: 120, on: true }; }); }
+    return `<section class="card"><div class="card-head"><h3>🚨 السرعة الزايدة</h3></div>
+      <p class="small muted">لو الكابتن عدّى الحد 10 ثواني أثناء الرحلة يوصل بلاغ للإدارة (بلاغ واحد كل نص ساعة بالكتير).</p>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px">
+        <label class="small">الحد الأقصى</label><input class="input" id="spMax" type="number" min="40" max="200" step="5" value="${Number(SPC.max) || 120}" style="width:110px" dir="ltr"><span class="small">كم/س</span>
+        <button class="btn btn-primary btn-sm" type="button" id="spSave">احفظ</button>
+        <button class="btn btn-sm" type="button" id="spOn" style="${SPC.on ? 'background:#e3f1e6;color:#1f6b35' : 'background:#fbe1e1;color:#9b1c1c'}">${SPC.on ? '● البلاغ شغال — وقّفه' : '⏸ البلاغ متوقف — شغّله'}</button>
+      </div></section>`;
+  }
+  function spBind(root) {
+    const sv = root.querySelector('#spSave'); if (!sv) return;
+    const put = async (patch, msg) => { try { await TP.fb.set('public/speed', Object.assign({ max: SPC.max, on: SPC.on }, patch, { at: TP.now() })); Object.assign(SPC, patch); TP.audit('settings.update', 'السرعة الزايدة', JSON.stringify(patch)); TP.toast(msg); TP.rerender(); } catch (e) { TP.toast('ماتحفظش — محتاج صلاحية الإعدادات', 'warn'); } };
+    sv.onclick = () => { const v = Math.round(Number(root.querySelector('#spMax').value)); if (!(v >= 40 && v <= 200)) { TP.toast('اكتب رقم بين 40 و 200', 'warn'); return; } put({ max: v }, 'الحد بقى ' + v + ' كم/س ✓ — بيوصل لكل السواقين خلال دقايق'); };
+    root.querySelector('#spOn').onclick = () => put({ on: !SPC.on }, SPC.on ? 'بلاغ السرعة اتوقف' : 'بلاغ السرعة اشتغل ✓');
+  }
   function wxHtml() {
     if (!(TP.session && TP.session.can && TP.session.can('settings.edit'))) return '';
     const cur = TP.wx && TP.wx.current(true);   // the admin sees it even if he hid the card for himself
@@ -224,7 +243,7 @@
         </section>
         <div style="display:flex;justify-content:flex-end;margin-top:16px"><button class="btn btn-primary btn-lg" id="saveS">${TP.icon('check', 18)}حفظ الإعدادات</button></div>`;
       root.querySelector('#saveS').onclick = () => save().catch(e => TP.toast(TP.errorText(e), 'warn'));
-      loadCm(); if (TP.wx) TP.wx.watch(TP.rerender); root.insertAdjacentHTML('afterbegin', wxHtml() + cmHtml()); wxBind(root); { const b = root.querySelector('#cmSwitch'); if (b) b.onclick = toggleCm; }
+      loadCm(); if (TP.wx) TP.wx.watch(TP.rerender); root.insertAdjacentHTML('afterbegin', spHtml() + wxHtml() + cmHtml()); wxBind(root); spBind(root); { const b = root.querySelector('#cmSwitch'); if (b) b.onclick = toggleCm; }
       loadMeet();
       root.insertAdjacentHTML('beforeend', meetHtml());
       root.querySelectorAll('[data-meetph]').forEach(i => i.onchange = async () => {

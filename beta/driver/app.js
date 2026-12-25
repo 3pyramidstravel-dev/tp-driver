@@ -1300,14 +1300,17 @@
   // a tap on any button counts: Android lets the page open the tracker only right after a tap
   document.addEventListener('click', () => { setTimeout(() => syncTracker(false), 1500); setTimeout(() => syncTracker(false), 4000); }, true);
   /** (20 Dec) over 120 km/h on a trip → a report to the management (at most once every 30 min, with the speed) */
-  let speedAt = 0, fastSince = 0;
+  let speedAt = 0, fastSince = 0, SPD = { max: 120, on: true }, spdSub = false;
+  // (25 Dec) the chairman sets the limit and switches the report on/off in the Control Tower (public/speed)
+  function speedCfg() { if (spdSub || !TP.fb.onDoc) return; spdSub = true; try { TP.fb.onDoc('public/speed', d => { if (d) SPD = { max: Number(d.max) >= 40 ? Number(d.max) : 120, on: d.on !== false }; }, () => {}); } catch (e) { spdSub = false; } }
   function speedCheck() {
-    const v = Number(st.speed) || 0, now = TP.now();
-    if (v <= 120 || !tripSet().length) { fastSince = 0; return; }
+    speedCfg();
+    const v = Number(st.speed) || 0, now = TP.now(), MAX = SPD.max;
+    if (!SPD.on || v <= MAX || !tripSet().length) { fastSince = 0; return; }
     if (!fastSince) { fastSince = now; return; }                      // must hold for 10 s, not a GPS jump
     if (now - fastSince < 10000 || now - speedAt < 1800000) return;
     speedAt = now;
-    TP.fb.add('incidents', { driverId: me(), driverName: (S.person && S.person.name) || '', phone: (S.person && S.person.phone) || '', kind: 'other', note: '🚨 سرعة زايدة: ' + Math.round(v) + ' كم/س أثناء الرحلة (الحد 120)', at: now, status: 'open', createdAt: TP.fb.ts() }).catch(() => {});
+    TP.fb.add('incidents', { driverId: me(), driverName: (S.person && S.person.name) || '', phone: (S.person && S.person.phone) || '', kind: 'other', note: '🚨 سرعة زايدة: ' + Math.round(v) + ' كم/س أثناء الرحلة (الحد ' + MAX + ')', at: now, status: 'open', createdAt: TP.fb.ts() }).catch(() => {});
   }
   /** a tracking breach goes to the management as a report (once a day per kind) — the captain keeps working */
   function violation(what) {

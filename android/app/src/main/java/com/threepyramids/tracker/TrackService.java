@@ -104,7 +104,8 @@ public class TrackService extends Service implements LocationListener {
   long fastSince = 0, speedAt = 0;
   void speedCheck(Location l, long now) {
     double kmh = l.hasSpeed() ? l.getSpeed() * 3.6 : 0;
-    if (kmh <= 120 || hs.isEmpty()) { fastSince = 0; return; }
+    final long MAX = Store.p(this).getLong("spMax", 120);
+    if (!Store.p(this).getBoolean("spOn", true) || kmh <= MAX || hs.isEmpty()) { fastSince = 0; return; }
     if (fastSince == 0) { fastSince = now; return; }
     if (now - fastSince < 10000 || now - speedAt < 1800000) return;
     speedAt = now;
@@ -118,7 +119,7 @@ public class TrackService extends Service implements LocationListener {
           .put("driverId", new JSONObject().put("stringValue", pid))
           .put("kind", new JSONObject().put("stringValue", "other"))
           .put("status", new JSONObject().put("stringValue", "open"))
-          .put("note", new JSONObject().put("stringValue", "🚨 سرعة زايدة: " + v + " كم/س أثناء الرحلة (الحد 120) — من برنامج التتبع"))
+          .put("note", new JSONObject().put("stringValue", "🚨 سرعة زايدة: " + v + " كم/س أثناء الرحلة (الحد " + MAX + ") — من برنامج التتبع"))
           .put("lat", new JSONObject().put("doubleValue", Math.round(l.getLatitude() * 1e6) / 1e6))
           .put("lng", new JSONObject().put("doubleValue", Math.round(l.getLongitude() * 1e6) / 1e6))
           .put("at", new JSONObject().put("integerValue", String.valueOf(System.currentTimeMillis())))

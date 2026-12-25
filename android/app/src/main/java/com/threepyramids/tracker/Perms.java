@@ -71,6 +71,18 @@ final class Perms {
     } catch (Exception ignored) { }
   }
 
+  /** (v10) the speeding limit and on/off set by the management (public/speed) → kept in prefs for TrackService */
+  static void readSpeed(Context c) {
+    try {
+      String r = Store.http("GET", Store.FS + "/public/speed", null, Store.token(c));
+      if (r == null) return;
+      org.json.JSONObject f = new org.json.JSONObject(r).optJSONObject("fields"); if (f == null) return;
+      org.json.JSONObject mx = f.optJSONObject("max"), on = f.optJSONObject("on");
+      long max = mx == null ? 120 : (mx.has("integerValue") ? Long.parseLong(mx.optString("integerValue", "120")) : Math.round(mx.optDouble("doubleValue", 120)));
+      Store.p(c).edit().putLong("spMax", max >= 40 ? max : 120).putBoolean("spOn", on == null || on.optBoolean("booleanValue", true)).apply();
+    } catch (Exception ignored) { }
+  }
+
   /** whether the phone can speak Arabic (Google TTS voice data installed) — kept in prefs, checked at most every 6 h */
   static void checkTts(Context c) {
     if (System.currentTimeMillis() - Store.p(c).getLong("ttsAt", 0) < 6 * 3600000L) return;
