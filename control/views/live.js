@@ -68,10 +68,10 @@
       if (!p || !isFinite(p.lat)) { if (st.marks[m.id]) { st.map.removeLayer(st.marks[m.id]); delete st.marks[m.id]; } return; }
       pts.push([p.lat, p.lng]);
       const deg = isFinite(Number(p.hd)) ? Number(p.hd) : 0;
-      const html = `<div style="width:58px;height:58px;display:flex;align-items:center;justify-content:center;transform:rotate(${deg}deg)"><img src="../c/car.png?v=1" width="30" height="58" alt="" style="filter:drop-shadow(0 3px 4px rgba(0,0,0,.45))"></div>`;
+      const html = `<div style="position:relative;width:44px;height:44px"><div style="position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,rgba(201,162,77,.55),rgba(201,162,77,0) 70%)"></div><div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(${deg}deg);transition:transform .8s"><img src="../c/car.png?v=1" width="21" height="41" alt="" style="filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))"></div></div>`;
       let mk = st.marks[m.id];
-      if (!mk) { mk = st.marks[m.id] = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html, iconSize: [58, 58], iconAnchor: [29, 29] }) }).addTo(st.map); mk.bindPopup(() => info(m)); }
-      else { mk.setLatLng([p.lat, p.lng]); mk.setIcon(L.divIcon({ className: '', html, iconSize: [58, 58], iconAnchor: [29, 29] })); if (mk.isPopupOpen()) mk.setPopupContent(info(m)); }
+      if (!mk) { mk = st.marks[m.id] = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html, iconSize: [44, 44], iconAnchor: [22, 22] }) }).addTo(st.map); mk.bindPopup(() => info(m)); }
+      else { mk.setLatLng([p.lat, p.lng]); mk.setIcon(L.divIcon({ className: '', html, iconSize: [44, 44], iconAnchor: [22, 22] })); if (mk.isPopupOpen()) mk.setPopupContent(info(m)); }
     });
     const onTrip = new Set(st.list.filter(m => { const p = st.pos[hOf(m)]; return p && p.at && TP.now() - p.at < 180000; }).map(m => m.driverId));
     const best = {};
@@ -82,7 +82,7 @@
       const pr = st.people[d.personId] || {}, age = TP.now() - d.loc.at, moving = (d.loc.sp || 0) >= 8 && age < 15 * 60000;
       const col = moving ? '#1f9d55' : age < 30 * 60000 ? '#c9a24d' : '#8a8a8a';
       pts.push([d.loc.lat, d.loc.lng]);
-      const html = `<div style="display:flex;flex-direction:column;align-items:center"><div style="width:34px;height:34px;border-radius:50%;background:${col};border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;font-size:16px">🚗</div><div style="margin-top:2px;background:#fff;border-radius:8px;padding:0 6px;font:700 11px Cairo,sans-serif;color:#2a1214;box-shadow:0 1px 4px rgba(0,0,0,.3);white-space:nowrap">${esc(pr.code || '')} ${esc((pr.name || '').split(' ')[0])}</div></div>`;
+      const html = `<div style="display:flex;flex-direction:column;align-items:center"><div style="width:34px;height:34px;border-radius:50%;background:${col};border:2px solid #e8c56b;box-shadow:0 0 12px rgba(201,162,77,.6);display:flex;align-items:center;justify-content:center;font-size:15px">🚗</div><div style="margin-top:3px;background:rgba(18,16,14,.9);border:1px solid rgba(201,162,77,.5);border-radius:8px;padding:0 6px;font:700 11px Cairo,sans-serif;color:#e8c56b;box-shadow:0 1px 4px rgba(0,0,0,.3);white-space:nowrap">${esc(pr.code || '')} ${esc((pr.name || '').split(' ')[0])}</div></div>`;
       const icon = L.divIcon({ className: '', html, iconSize: [90, 56], iconAnchor: [45, 18] });
       let mk = st.dmarks[d.personId];
       if (!mk) { mk = st.dmarks[d.personId] = L.marker([d.loc.lat, d.loc.lng], { icon }).addTo(st.map); mk.bindPopup(() => devInfo(d.personId)); }
@@ -117,8 +117,9 @@
         try { st.map.attributionControl.setPrefix(false); } catch (e) { /* old */ }
         const K = window.TP_TOMTOM_KEY, hd = (window.devicePixelRatio || 1) > 1.5;
         const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' });
-        st.base = (K ? L.tileLayer('https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: 512, detectRetina: hd, zoomOffset: -1, maxZoom: 20, attribution: '© TomTom' })
+        st.base = (K ? L.tileLayer('https://api.tomtom.com/map/1/tile/basic/night/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: 512, detectRetina: hd, zoomOffset: -1, maxZoom: 20, attribution: '© TomTom' })
            : L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' })).addTo(st.map);
+        el.style.background = '#0b0a09';
         const sb = document.getElementById('liveSat');
         if (sb) sb.onclick = () => { const on = st.map.hasLayer(sat); if (on) { st.map.removeLayer(sat); st.base.addTo(st.map); sb.textContent = '🛰️ قمر صناعي'; } else { st.map.removeLayer(st.base); sat.addTo(st.map); sb.textContent = '🗺️ خريطة'; } };
         st.map.on('dragstart', () => { st.follow = null; });
