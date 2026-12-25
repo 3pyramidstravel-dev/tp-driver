@@ -111,27 +111,44 @@
     return st.list.map(m => { const p = st.pos[hOf(m)], dr = st.people[m.driverId] || {}, on = p && p.at && TP.now() - p.at < 180000;
       return `<button type="button" class="set-row" data-live="${esc(m.id)}" style="width:100%;text-align:right;background:none;border:0;padding:10px 0;cursor:pointer"><div><b>${esc(dr.name || '—')}</b><small>${esc(((m.customers[0] || {}).name || '') + ' · ' + ((m.from && m.from.name) || '') + ' ← ' + ((m.to && m.to.name) || ''))}</small></div><span class="st ${on ? 'st-ok' : 'st-warn'}">${on ? '● لايف' : 'مفيش إشارة'}</span></button>`; }).join('');
   }
+  function bindSat() {
+    const sb = document.getElementById('liveSat'); if (!sb || !st.map || !st.sat) return;
+    const sat = st.sat; sb.textContent = st.map.hasLayer(sat) ? '🗺️ خريطة' : '🛰️ قمر صناعي';
+    sb.onclick = () => { const on = st.map.hasLayer(sat); if (on) { st.map.removeLayer(sat); st.base.addTo(st.map); sb.textContent = '🛰️ قمر صناعي'; } else { st.map.removeLayer(st.base); sat.addTo(st.map); sb.textContent = '🗺️ خريطة'; } };
+  }
+  const shell = () => `<section class="card"><div class="card-head"><h3>العربيات دلوقتي</h3><span class="muted small" id="liveCount">دوس على أي عربية تشوف كل بياناتها</span><button type="button" class="btn btn-ghost btn-sm" id="liveSat">🛰️ قمر صناعي</button></div><p class="small muted" style="margin:-4px 0 8px">🟢 ماشية · 🟡 واقفة من قريب · ⚪ آخر مكان معروف · 🚘 في رحلة (لايف)</p>
+        <div id="liveMap" style="height:62vh;min-height:360px;border-radius:16px;overflow:hidden;border:1px solid var(--line)"></div></section>
+        <section class="card"><div class="card-head"><h3>رحلات النهارده — دوس على رحلة تتابعها لايف</h3></div><div id="liveList">${listHtml()}</div></section>`;
   TP.views = TP.views || {};
   TP.views.live = {
     deps: null,
-    leave() { if (st.unsub) st.unsub(); if (st.unsubD) st.unsubD(); Object.values(st.rt).forEach(u => { try { u(); } catch (e) { /* gone */ } }); Object.assign(st, { list: [], unsub: null, pos: {}, rt: {}, map: null, marks: {}, fitted: false, devs: [], unsubD: null, dmarks: {}, follow: null }); },
+    leave() { if (st.unsub) st.unsub(); if (st.unsubD) st.unsubD(); Object.values(st.rt).forEach(u => { try { u(); } catch (e) { /* gone */ } }); try { st.map && st.map.remove(); } catch (e) { /* gone */ } Object.assign(st, { list: [], unsub: null, pos: {}, rt: {}, map: null, marks: {}, fitted: false, devs: [], unsubD: null, dmarks: {}, follow: null, mapEl: null, mapRoot: null }); },
     render(root) {
       sub();
-      root.innerHTML = `<section class="card"><div class="card-head"><h3>العربيات دلوقتي</h3><span class="muted small" id="liveCount">دوس على أي عربية تشوف كل بياناتها</span><button type="button" class="btn btn-ghost btn-sm" id="liveSat">🛰️ قمر صناعي</button></div><p class="small muted" style="margin:-4px 0 8px">🟢 ماشية · 🟡 واقفة من قريب · ⚪ آخر مكان معروف · 🚘 في رحلة (لايف)</p>
-        <div id="liveMap" style="height:62vh;min-height:360px;border-radius:16px;overflow:hidden;border:1px solid var(--line)"></div></section>
-        <section class="card"><div class="card-head"><h3>رحلات النهارده — دوس على رحلة تتابعها لايف</h3></div><div id="liveList">${listHtml()}</div></section>`;
+      // (25 Dec) a screen refresh keeps the same live map (it rebuilt it and jumped back to the overview while following a trip)
+      if (st.map && st.mapRoot === root && root.querySelector('#liveMap') && root.contains(st.map.getContainer())) {
+        const ls = document.getElementById('liveList'); if (ls) ls.innerHTML = listHtml(); draw(); return;
+      }
+      if (st.map && st.mapEl && st.mapRoot === root) {
+        // the page was rebuilt: put the living map back into it
+        root.innerHTML = shell();
+        const slot = root.querySelector('#liveMap'); slot.replaceWith(st.mapEl); st.map.invalidateSize(); draw(); bindSat(); return;
+      }
+      st.mapRoot = root;
+      root.innerHTML = shell();
       leaflet().then(() => {
         const L = window.L, el = document.getElementById('liveMap'); if (!el) return;
         if (st.map) { try { st.map.remove(); } catch (e) { /* old map */ } st.map = null; }
         if (el._leaflet_id) return;   // this container already has the map
-        st.map = L.map(el, { zoomControl: true }).setView([30.06, 31.4], 10); st.marks = {}; st.fitted = false;
+        st.map = L.map(el, { zoomControl: true }).setView([30.06, 31.4], 10); st.marks = {}; st.fitted = false; st.mapEl = el;
         try { st.map.attributionControl.setPrefix(false); } catch (e) { /* old */ }
         const K = window.TP_TOMTOM_KEY, hd = (window.devicePixelRatio || 1) > 1.5;
         const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' });
         st.base = (K ? L.tileLayer('https://api.tomtom.com/map/1/tile/basic/night/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: 512, detectRetina: hd, zoomOffset: -1, maxZoom: 20, attribution: '© TomTom' })
            : L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: '© Esri' })).addTo(st.map);
         el.style.background = '#0b0a09';
-        const sb = document.getElementById('liveSat');
+        st.sat = sat; bindSat();
+        const sb = null;
         if (sb) sb.onclick = () => { const on = st.map.hasLayer(sat); if (on) { st.map.removeLayer(sat); st.base.addTo(st.map); sb.textContent = '🛰️ قمر صناعي'; } else { st.map.removeLayer(st.base); sat.addTo(st.map); sb.textContent = '🗺️ خريطة'; } };
         st.map.on('dragstart', () => { st.follow = null; });
         draw();
