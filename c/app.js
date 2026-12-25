@@ -136,11 +136,13 @@
     const far = Math.abs(to.lat - from.lat) + Math.abs(to.lng - from.lng);
     // (20 Dec) turn the car only on a real move (GPS jitter made it face backwards); the phone's own heading wins when it is driving
     const kmh = Number(pos.kmh) || 0, hd = Number(pos.hd);
-    const useHd = kmh >= 8 && pos.hd !== undefined && pos.hd !== null && isFinite(hd);
+    // (25 Dec) the car faces where it really goes: the road travelled (15 m or more) first; the phone's compass only
+    // while driving and only when it is a real value (it sent 0 / -1 when unknown, so the car showed sideways)
+    const hdOk = kmh >= 15 && pos.hd !== undefined && pos.hd !== null && isFinite(hd) && hd > 0 && hd < 360;
     if (!mp.turnAt) mp.turnAt = from;
     const moved = O.dist ? O.dist(mp.turnAt, to) : 0;
-    if (useHd || moved >= 25) {
-      mp.deg = useHd ? hd : bearing(mp.turnAt, to); mp.turnAt = to;
+    if (moved >= 15 || (hdOk && mp.deg === undefined)) {
+      mp.deg = moved >= 15 ? bearing(mp.turnAt, to) : hd; mp.turnAt = to;
       const ic = mp.car.getElement && mp.car.getElement(), body = ic && ic.querySelector('.c-car');
       if (body) body.style.transform = 'rotate(' + mp.deg + 'deg)';
     }

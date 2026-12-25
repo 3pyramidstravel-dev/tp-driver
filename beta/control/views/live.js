@@ -38,6 +38,7 @@
       const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'; s.onload = ok; s.onerror = no; document.head.appendChild(s);
     });
   }
+  const brg = (a, b) => { const r = Math.PI / 180, y = Math.sin((b[1] - a[1]) * r) * Math.cos(b[0] * r), x = Math.cos(a[0] * r) * Math.sin(b[0] * r) - Math.sin(a[0] * r) * Math.cos(b[0] * r) * Math.cos((b[1] - a[1]) * r); return (Math.atan2(y, x) / r + 360) % 360; };
   const hOf = m => (m.customers.find(c => c.h) || {}).h;
   function info(m) {
     const p = st.pos[hOf(m)], dr = st.people[m.driverId] || {}, c = m.customers[0] || {};
@@ -67,10 +68,15 @@
       const h = hOf(m), p = st.pos[h];
       if (!p || !isFinite(p.lat)) return;   // (25 Dec) a missing point keeps the car where it was — it no longer vanishes
       pts.push([p.lat, p.lng]);
-      const deg = isFinite(Number(p.hd)) ? Number(p.hd) : 0;
+      // (25 Dec) facing: the road travelled (≥15 m) first, the phone's compass only when real and driving, else keep the last
+      const old = st.marks[m.id], prev = old ? old._at : null, hdv = Number(p.hd), kmhv = Number(p.kmh) || 0;
+      let deg = old && old._deg !== undefined ? old._deg : 0;
+      if (prev && TP.ops && TP.ops.dist && TP.ops.dist({ lat: prev[0], lng: prev[1] }, { lat: p.lat, lng: p.lng }) >= 15) deg = brg(prev, [p.lat, p.lng]);
+      else if (kmhv >= 15 && isFinite(hdv) && hdv > 0 && hdv < 360 && (!old || old._deg === undefined)) deg = hdv;
+      if (old) { if (!prev || deg !== old._deg) { old._deg = deg; } if (!prev || TP.ops.dist({ lat: prev[0], lng: prev[1] }, { lat: p.lat, lng: p.lng }) >= 15) old._at = [p.lat, p.lng]; }
       const html = `<div style="position:relative;width:44px;height:44px"><div style="position:absolute;inset:-8px;border-radius:50%;background:radial-gradient(circle,rgba(201,162,77,.55),rgba(201,162,77,0) 70%)"></div><div data-rot style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;transform:rotate(${deg}deg);transition:transform .8s"><img src="../c/car-white.png?v=1" width="21" height="41" alt="" style="filter:drop-shadow(0 3px 4px rgba(0,0,0,.6))"></div></div>`;
       let mk = st.marks[m.id];
-      if (!mk) { mk = st.marks[m.id] = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html, iconSize: [44, 44], iconAnchor: [22, 22] }) }).addTo(st.map); mk.bindPopup(() => info(m)); mk.on('click', () => { st.follow = m.id; }); mk._p = p.at; mk._t = Date.now(); }
+      if (!mk) { mk = st.marks[m.id] = L.marker([p.lat, p.lng], { icon: L.divIcon({ className: '', html, iconSize: [44, 44], iconAnchor: [22, 22] }) }).addTo(st.map); mk.bindPopup(() => info(m)); mk.on('click', () => { st.follow = m.id; }); mk._p = p.at; mk._t = Date.now(); mk._at = [p.lat, p.lng]; mk._deg = deg; }
       else {
         // (25 Dec) glide to the new point over the time between updates (no jumps), turn the car in place (no icon reload)
         const el = mk.getElement && mk.getElement(), rot = el && el.querySelector('[data-rot]');
