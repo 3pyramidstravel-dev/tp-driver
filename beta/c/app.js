@@ -102,7 +102,7 @@
   }
   // the car seen from above (company colours) and the customer's pin
   // (20 Dec) a real top view of our black Mercedes V-Class, front at the top (it turns with the drive)
-  const CAR_SVG = '<div class="c-car"><img src="car.png?v=1" alt="" width="30" height="58" draggable="false"></div>';
+  const CAR_SVG = '<div class="c-carwrap"><div class="c-halo"></div><div class="c-car"><img src="car.png?v=1" alt="" width="21" height="41" draggable="false"></div></div>';
   const PIN_SVG = '<svg viewBox="0 0 34 44" width="34" height="44" aria-hidden="true"><path d="M17 43s14-14.6 14-25.5A14 14 0 0 0 3 17.5C3 28.4 17 43 17 43z" fill="#c3853c" stroke="#fff" stroke-width="2"/><circle cx="17" cy="17.5" r="5.5" fill="#5e1e15"/></svg>';
   const bearing = (a, b) => { const r = Math.PI / 180, y = Math.sin((b.lng - a.lng) * r) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos((b.lng - a.lng) * r); return (Math.atan2(y, x) / r + 360) % 360; };
   /** the real road from the car to the target (free OSRM, at most once a minute); falls back to the dashed line */
@@ -120,7 +120,20 @@
   }
   /** glide the car to its new place (no jumps) and turn it the way it is driving */
   function moveCar(pos) {
-    const mp = st.map, from = mp.at, to = { lat: pos.lat, lng: pos.lng };
+    const mp = st.map, from = mp.at;
+    // (25 Dec) the car stays on the road: a reading that jumps impossibly far is skipped, small shakes are smoothed,
+    // and a parked car does not wander (GPS drifts several metres near buildings and bridges)
+    const raw = { lat: Number(pos.lat), lng: Number(pos.lng) }, kmhIn = Number(pos.kmh) || 0, acc = Number(pos.acc) || 0;
+    if (!isFinite(raw.lat) || !isFinite(raw.lng)) return;
+    if (mp.rawAt && O.dist) {
+      const d = O.dist(mp.rawAt, raw), sec = Math.max(1, ((pos.at || TP.now()) - (mp.rawT || 0)) / 1000);
+      if (acc > 60 && d < 80) return;                       // a poor reading near where it already is
+      if (d / sec * 3.6 > 170 && d < 3000) return;          // an impossible jump — keep the car where it is
+      if (kmhIn < 4 && d < 18) return;                      // parked: ignore the drift
+    }
+    mp.rawAt = raw; mp.rawT = pos.at || TP.now();
+    const dd = O.dist ? O.dist(from, raw) : 999, a = dd < 30 ? 0.55 : 1;
+    const to = { lat: from.lat + (raw.lat - from.lat) * a, lng: from.lng + (raw.lng - from.lng) * a };
     const far = Math.abs(to.lat - from.lat) + Math.abs(to.lng - from.lng);
     // (20 Dec) turn the car only on a real move (GPS jitter made it face backwards); the phone's own heading wins when it is driving
     const kmh = Number(pos.kmh) || 0, hd = Number(pos.hd);
@@ -238,7 +251,7 @@
         if (window.TP_TOMTOM_KEY) {
           // sharp (retina) TomTom street map + a real satellite view the viewer can switch to; live traffic on both
           const K = encodeURIComponent(window.TP_TOMTOM_KEY), hi = (window.devicePixelRatio || 1) > 1;
-          const street = L.tileLayer('https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: (window.devicePixelRatio || 1) > 1.5 ? 256 : 512, zoomOffset: (window.devicePixelRatio || 1) > 1.5 ? 0 : -1, maxZoom: 20, detectRetina: false, attribution: '© TomTom' }).addTo(m);
+          const street = L.tileLayer('https://api.tomtom.com/map/1/tile/basic/night/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: (window.devicePixelRatio || 1) > 1.5 ? 256 : 512, zoomOffset: (window.devicePixelRatio || 1) > 1.5 ? 0 : -1, maxZoom: 20, detectRetina: false, attribution: '© TomTom' }).addTo(m);
           const sat = L.layerGroup([
             L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Imagery © Esri' }),
             L.tileLayer('https://api.tomtom.com/map/1/tile/labels/main/{z}/{x}/{y}.png?tileSize=512&key=' + K, { tileSize: 512, zoomOffset: -1, maxZoom: 20, zIndex: 4 })
@@ -250,8 +263,8 @@
         const car = L.marker([pos.lat, pos.lng], { icon: L.divIcon({ className: 'c-mk', html: CAR_SVG, iconSize: [44, 44], iconAnchor: [22, 22] }), keyboard: false, zIndexOffset: 1000 }).addTo(m);
         car.on('click', () => { const h = staffInfo(); if (h) car.bindPopup(h, { className: 'c-staffpop', closeButton: true, autoPan: false }).openPopup(); });
         const me = target ? L.marker([target.lat, target.lng], { icon: L.divIcon({ className: 'c-mk', html: PIN_SVG, iconSize: [34, 44], iconAnchor: [17, 42] }), keyboard: false }).addTo(m) : null;
-        const line = target ? L.polyline([[pos.lat, pos.lng], [target.lat, target.lng]], { color: '#7a1f22', weight: 3, opacity: .55, dashArray: '2 8', lineCap: 'round' }).addTo(m) : null;
-        const road = target ? { under: L.polyline([], { color: '#fff', weight: 9, opacity: .9, lineCap: 'round', lineJoin: 'round' }).addTo(m), over: L.polyline([], { color: '#1f2a37', weight: 5, opacity: .9, lineCap: 'round', lineJoin: 'round' }).addTo(m), at: 0 } : null;
+        const line = target ? L.polyline([[pos.lat, pos.lng], [target.lat, target.lng]], { color: '#e8c56b', weight: 3, opacity: .6, dashArray: '2 8', lineCap: 'round' }).addTo(m) : null;
+        const road = target ? { under: L.polyline([], { color: '#c9a24d', weight: 11, opacity: .28, lineCap: 'round', lineJoin: 'round' }).addTo(m), over: L.polyline([], { color: '#e8c56b', weight: 4.5, opacity: .95, lineCap: 'round', lineJoin: 'round' }).addTo(m), at: 0 } : null;
         st.map = { el, m, fitted: false, car, me, line, road, target, s, at: { lat: pos.lat, lng: pos.lng }, deg: 0, anim: 0 };
         m.on('dragstart', () => { st.map && (st.map.userAt = Date.now()); });
         m.on('zoomstart', e => { if (e && e.originalEvent !== undefined) st.map && (st.map.userAt = Date.now()); });

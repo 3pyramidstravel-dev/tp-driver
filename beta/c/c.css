@@ -111,5 +111,8 @@ html[dir="ltr"] .c-card { text-align: left; }
 .c-step.now { color: #141416; font-weight: 800; } .c-step.now .c-dot, .c-step.now .c-time { color: #9c7f4a; font-weight: 800; }
 
 /* real car photo marker */
-.c-car { width: 58px !important; height: 58px !important; display: flex; align-items: center; justify-content: center; }
-.c-car img { width: 30px; height: 58px; display: block; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); pointer-events: none; }
+.c-carwrap { position: relative; width: 44px; height: 44px; }
+.c-halo { position: absolute; inset: -8px; border-radius: 50%; background: radial-gradient(circle, rgba(201,162,77,.5), rgba(201,162,77,0) 70%); animation: cHalo 2.2s ease-in-out infinite; pointer-events: none; }
+@keyframes cHalo { 50% { transform: scale(1.25); opacity: .55; } }
+.c-car { position: absolute; inset: 0; width: 44px !important; height: 44px !important; display: flex; align-items: center; justify-content: center; }
+.c-car img { width: 21px; height: 41px; display: block; filter: drop-shadow(0 3px 4px rgba(0,0,0,.45)); pointer-events: none; }
