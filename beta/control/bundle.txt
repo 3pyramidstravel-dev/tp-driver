@@ -49,4 +49,5 @@ views/training.js
 ../shared/karim.js
 views/karim.js
 views/account.js
+../shared/update.js
 app.js

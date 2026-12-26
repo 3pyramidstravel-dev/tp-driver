@@ -208,7 +208,7 @@
       </div>
       ${cur ? '<button class="btn btn-block" type="button" id="wxOff" style="margin-top:8px;width:100%">⛔ إلغاء التحذير الحالي (بيرجع يشتغل لوحده من بكره)</button>' : ''}
       <button class="btn btn-primary" type="button" id="wxGo" style="margin-top:8px;width:100%">انشر تحذير بإيدك</button>
-      <p class="small muted" style="margin-top:6px">النشر أوتوماتيك كل يوم من 6 المسا — الزرار ده بس لو عايز تنشر بنفسك.</p></section>`;
+      <p class="small muted" style="margin-top:6px">تحذير الصبح بيتنشر أوتوماتيك من 8 لـ 12 بالليل — الزرار ده بس لو عايز تنشر بنفسك في أي وقت.</p></section>`;
   }
   function wxBind(root) {
     const go = root.querySelector('#wxGo'); if (!go) return;
