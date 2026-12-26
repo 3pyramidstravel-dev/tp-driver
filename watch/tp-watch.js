@@ -15,7 +15,7 @@ async function token(env, now, f) {
   if (!sa.client_email || !sa.private_key) throw new Error('FIREBASE_SA is not set');
   const iat = Math.floor(now / 1000);
   const head = b64(enc.encode(JSON.stringify({ alg: 'RS256', typ: 'JWT' })));
-  const body = b64(enc.encode(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 600 })));
+  const body = b64(enc.encode(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/datastore https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 600 })));
   const der = Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')), c => c.charCodeAt(0));
   const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const sig = b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(head + '.' + body)));
@@ -37,24 +37,31 @@ export async function run(env, now, fetcher) {
     const r = await f(DB + 'system/beat?updateMask.fieldPaths=alertedAt', { method: 'PATCH', headers: H, body: JSON.stringify({ fields: { alertedAt: at === null ? { nullValue: null } : { integerValue: String(at) } } }) });
     if (!r.ok) throw new Error('patch beat ' + r.status);
   };
-  // the loud-ring topics of everyone with all the permissions (an active management device)
-  const topics = async () => {
-    const pids = new Set(); let page = '';
+  const list = async col => {
+    const out = []; let page = '';
     for (let i = 0; i < 10; i++) {
-      const r = await f(DB + 'devices?pageSize=300' + (page ? '&pageToken=' + encodeURIComponent(page) : ''), { headers: H });
-      if (!r.ok) throw new Error('devices ' + r.status);
+      const r = await f(DB + col + '?pageSize=300' + (page ? '&pageToken=' + encodeURIComponent(page) : ''), { headers: H });
+      if (!r.ok) throw new Error(col + ' ' + r.status);
       const j = await r.json();
-      (j.documents || []).map(doc).forEach(d => { if (d.active === true && d.kind === 'staff' && (d.perms || []).includes('all') && d.personId) pids.add(d.personId); });
+      (j.documents || []).forEach(d => out.push(Object.assign(doc(d), { id: String(d.name || '').split('/').pop() })));
       if (!j.nextPageToken) break; page = j.nextPageToken;
     }
-    const out = [];
-    for (const pid of pids) { const n = await get('ntfy/' + pid).catch(() => null); if (n && n.topic) out.push(n.topic); }
     return out;
   };
+  // everyone with all the permissions (an active management device): our own ring (tracker v11) and the ntfy topic
   const ring = async (title, message, priority) => {
+    const devs = (await list('devices')).filter(d => d.active === true && d.kind === 'staff' && (d.perms || []).includes('all') && d.personId);
     let sent = 0;
-    for (const topic of await topics()) {
-      const r = await f('https://ntfy.sh/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic, title, message, priority, tags: [priority === 5 ? 'rotating_light' : 'white_check_mark'] }) }).catch(() => null);
+    const own = await list('ring').catch(() => []);
+    for (const x of own) {
+      if (!x.fcm || !devs.some(d => d.id === x.id && d.personId === x.pid)) continue;
+      const r = await f(`https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, { method: 'POST', headers: H, body: JSON.stringify({ message: { token: x.fcm,
+        data: { ring: '1', type: 'watchdog', title, body: message, link: 'https://3pyramidstravel-dev.github.io/tp-driver/control/' }, android: { priority: 'HIGH', ttl: '600s' } } }) }).catch(() => null);
+      if (r && r.ok) sent++;
+    }
+    for (const pid of new Set(devs.map(d => d.personId))) {
+      const n = await get('ntfy/' + pid).catch(() => null); if (!n || !n.topic) continue;
+      const r = await f('https://ntfy.sh/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ topic: n.topic, title, message, priority, tags: [priority === 5 ? 'rotating_light' : 'white_check_mark'] }) }).catch(() => null);
       if (r && r.ok) sent++;
     }
     return sent;

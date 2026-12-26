@@ -194,6 +194,17 @@ service cloud.firestore {
       allow delete: if (isActive() && me().personId == pid) || can('staff.manage');
     }
 
+    // our own loud ring (tracker v11): the phone writes its own address; only the cloud alarm reads them
+    match /ring/{uid} {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create, update: if isActive() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['pid', 'fcm', 'ver', 'at'])
+        && request.resource.data.pid == me().personId
+        && request.resource.data.fcm is string && request.resource.data.fcm.size() > 20 && request.resource.data.fcm.size() < 400
+        && request.resource.data.ver is int && request.resource.data.at is int;
+      allow delete: if (signedIn() && request.auth.uid == uid) || can('devices.manage');
+    }
+
     // English names of places and guests (the translator's answers and the manager's corrections) — kept so each is asked once
     match /enNames/{nid} {
       allow read, delete: if can('missions.manage');
