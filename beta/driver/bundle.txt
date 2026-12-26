@@ -23,4 +23,5 @@ fleet.js
 training.js
 ../shared/karim.js
 radar.js
+../shared/update.js
 app.js
