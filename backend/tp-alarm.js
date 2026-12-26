@@ -1026,8 +1026,8 @@ async function tell(ctx, pids, staffLink, msg) {
   return true;
 }
 
-/* ---------- (23 Dec) weather warning: the night before (18:00 Cairo) + a 4 am reminder — free Open-Meteo, no key ----------
-   public/weather = { day, kind: fog|rain|dust, level: 0|1|2, title, sub, tips[], at, sent: [pids], am: [pids] } */
+/* ---------- (23 Dec) weather warning for tomorrow morning: the evening before (20:00 – midnight Cairo) — free Open-Meteo, no key ----------
+   public/weather = { day, kind: fog|rain|dust, level: 0|1|2, title, sub, tips[], at, sent: [pids], doneFor: 'day:at' } */
 const WX_PTS = [[30.29, 31.74], [30.05, 31.24], [30.13, 31.40]];   // 10th of Ramadan, Cairo, the Suez road / Obour
 const WX_TIPS = {
   fog: ['اتحرك بدري 20 دقيقة', 'نور الشبورة والإضاءة المنخفضة', 'ممنوع التخطي على الطريق السريع', 'سرعة لا تزيد عن 60 كم/س'],
@@ -1051,41 +1051,50 @@ async function weatherLook(ctx, day) {
       const H = (loc.hourly.relative_humidity_2m || [])[i], T = (loc.hourly.temperature_2m || [])[i], Td = (loc.hourly.dew_point_2m || [])[i], V = (loc.hourly.wind_speed_10m || [])[i];
       if (H != null && V != null && V <= 10 && (H >= 93 || (T != null && Td != null && T - Td <= 1.5))) { fogH++; if (H >= 97 && V <= 6) fogStrong++; }
     }
-    if (h >= 5 && h <= 18) gust = Math.max(gust, Number(loc.hourly.wind_gusts_10m[i] || 0));
+    if (h >= 5 && h <= 10) gust = Math.max(gust, Number(loc.hourly.wind_gusts_10m[i] || 0));
   }));
-  B.forEach(loc => (loc.hourly.time || []).forEach((t, i) => { const h = Number(t.slice(11, 13)); if (t.slice(0, 10) === day && h >= 5 && h <= 18) dust = Math.max(dust, Number(loc.hourly.dust[i] || 0)); }));
+  B.forEach(loc => (loc.hourly.time || []).forEach((t, i) => { const h = Number(t.slice(11, 13)); if (t.slice(0, 10) === day && h >= 5 && h <= 10) dust = Math.max(dust, Number(loc.hourly.dust[i] || 0)); }));
   const c = [
     { kind: 'rain', level: rain >= 4 ? 2 : rain >= 0.5 ? 1 : 0, title: rain >= 4 ? 'أمطار غزيرة بكره الصبح' : 'أمطار بكره الصبح', sub: `حتى ${Math.round(rain * 10) / 10} مم/ساعة · 4:00 – 10:00 ص` },
     { kind: 'fog', level: vis < 200 || fogCode >= 3 || fogStrong >= 3 ? 2 : vis < 1000 || fogCode || fogH >= 2 ? 1 : 0, title: 'شبورة كثيفة بكره الصبح', sub: vis < 5000 ? `الرؤية حوالي ${Math.round(vis / 50) * 50} متر · 3:00 – 10:00 ص` : 'شبورة مائية على الطرق السريعة · 3:00 – 10:00 ص' },
-    { kind: 'dust', level: dust >= 600 || (dust >= 250 && gust >= 55) ? 2 : dust >= 250 || gust >= 60 ? 1 : 0, title: 'عاصفة ترابية بكره', sub: `رياح حتى ${Math.round(gust)} كم/س · 5:00 ص – 6:00 م` }
+    { kind: 'dust', level: dust >= 600 || (dust >= 250 && gust >= 55) ? 2 : dust >= 250 || gust >= 60 ? 1 : 0, title: 'عاصفة ترابية بكره الصبح', sub: `رياح حتى ${Math.round(gust)} كم/س · 5:00 – 10:00 ص` }
   ].sort((x, y) => y.level - x.level)[0];
   return { fogH, day, kind: c.kind, level: c.level, title: c.title, sub: c.sub, tips: WX_TIPS[c.kind], vis: Math.round(vis), rain, gust: Math.round(gust), dust: Math.round(dust) };
 }
+/** (26 Dec, agreed) The warning is for tomorrow MORNING only, looked up and sent from 20:00 until midnight; no 4 am reminder.
+    A warning published by hand goes out within 10 minutes at any hour. Once everyone has it, the people and phones are not read again. */
 async function weatherJob(ctx, now, hr) {
-  const today = W.dayKey(now), tomorrow = W.dayKey(now + 86400000);
-  const day = hr >= 18 ? tomorrow : today, cur = (await getDoc(ctx, 'public/weather').catch(() => null)) || {};
+  const evening = hr >= 20, today = W.dayKey(now), tomorrow = W.dayKey(now + 86400000);
+  if (!evening && Math.floor(now / 60000) % 10 !== 1) return;   // outside the evening: only a look for a hand-published warning
+  const cur = (await getDoc(ctx, 'public/weather').catch(() => null)) || {};
   let w = cur;
-  // a warning published by hand from the Control Tower wins until its day is over; otherwise only evenings and the 4 am check look
   // a warning published or switched off by hand wins for ITS day only — the next day is checked automatically again
-  const manual = cur.manual && cur.day === day;
-  if (!(cur.manual && (cur.day === today || cur.day === tomorrow) && cur.level) && !(hr >= 18 || hr === 4)) return;
-  if (!manual && (cur.day !== day || now - (Number(cur.at) || 0) >= 3600000 || (hr === 4 && !cur.am4))) {
-    const f = await weatherLook(ctx, day);
-    if (day === today) f.title = f.title.replace('بكره', 'النهارده');
-    w = Object.assign({}, f, { at: now, sent: cur.day === day ? (cur.sent || []) : [], am: cur.day === day ? (cur.am || []) : [], am4: hr === 4 || !!cur.am4 && cur.day === day, manual: false });
-    await patch(ctx, 'public/weather', w, Object.keys(w));
+  const manual = !!cur.manual && (cur.day === tomorrow || (cur.day === today && !evening));
+  if (!manual) {
+    if (!evening) return;
+    if (cur.day !== tomorrow || now - (Number(cur.at) || 0) >= 3600000) {
+      const f = await weatherLook(ctx, tomorrow);
+      w = Object.assign({}, f, { at: now, sent: cur.day === tomorrow ? (cur.sent || []) : [], manual: false });
+      await patch(ctx, 'public/weather', w, Object.keys(w));
+    }
   }
   if (!w.level) return;
-  // the drivers, the management and the factory accounts — a few each minute until all have it
-  const R = await recipients(ctx), key = w.day === tomorrow || hr >= 12 ? 'sent' : 'am', done = new Set(w[key] || []);
+  const mark = `${w.day}:${w.at || 0}`;
+  if (cur.doneFor === mark) return;   // everyone already has this one
+  // the drivers, the management and the factory accounts — a few each time until all have it
+  const R = await recipients(ctx), had = (w.sent || []).length, done = new Set(w.sent || []);
   const who = R.people.filter(p => p.type === 'driver' || p.type === 'hr' || (p.type === 'staff' && ((p.perms || []).includes('all') || ['operations', 'gm', 'chairman', 'airports'].includes(p.role))));
   const title = (w.level === 2 ? '🔴 تحذير: ' : '🟠 تنبيه: ') + w.title;
   for (const p of who) {
-    if (done.has(p.id) || ctx.full || ctx.calls > REQ_LIMIT - RESERVE - 3) break;
-    const ok = await tell(ctx, [p.id], 'control/', { type: 'weather', tag: 'wx-' + w.day, title, body: (p.type === 'driver' ? w.tips[0] + ' — ' : '') + w.sub });
+    if (done.has(p.id)) continue;
+    if (ctx.full || ctx.calls > REQ_LIMIT - RESERVE - 3) break;
+    const ok = await tell(ctx, [p.id], 'control/', { type: 'weather', tag: 'wx-' + w.day, title, body: (p.type === 'driver' ? ((w.tips || [])[0] || '') + ' — ' : '') + w.sub });
     if (!ok) break; done.add(p.id);
   }
-  await patch(ctx, 'public/weather', { [key]: [...done] }, [key]);
+  const all = who.every(p => done.has(p.id)), upd = {};
+  if (done.size !== had) upd.sent = [...done];
+  if (all) upd.doneFor = mark;
+  if (Object.keys(upd).length) await patch(ctx, 'public/weather', upd, Object.keys(upd));
 }
 async function fleetAlerts(ctx) {
   const cars = await query(ctx, 'fleet', ['on', 'custody', 'fuel', 'odo', 'model', 'maint', 'alert']);
@@ -1561,7 +1570,7 @@ export async function watchJob(ctx) {
   }
   // 2) where every car is now
   const mon = await itGet(ctx, st, 'LocationService?method=monitor&maptype=osm&version=2&lang=en-us&fromweb=1&timezone=7200');
-  const recs = (mon && mon.records) || [], R = await recipients(ctx), newLast = {};
+  const recs = (mon && mon.records) || [], newLast = {};
   for (const r of recs) {
     const id = String(r.deviceid || ''); if (!id) continue;
     const p = { lat: Number(r.lat), lng: Number(r.lng), sp: Number(r.speed) || 0, acc: Number(r.accstatus) || 0, gt: Number(r.gpstime) || 0 };
@@ -1573,7 +1582,7 @@ export async function watchJob(ctx) {
     if (open[id] && ctx.now - open[id] < WATCH_QUIET_MIN * 60000) continue;
     if (await atWork(ctx, pid)) continue;
     // 3) a movement outside the work order → ask the driver, the report follows
-    const drv = R.people.find(x => x.id === pid) || {}, cid = 'w' + ctx.now.toString(36) + id.slice(-4);
+    const drv = (await recipients(ctx)).people.find(x => x.id === pid) || {}, cid = 'w' + ctx.now.toString(36) + id.slice(-4);
     const fields = { driverId: pid, driverName: drv.name || '', code: drv.code || '', deviceId: id, car: (info.devices || {})[id] || '', lat: p.lat, lng: p.lng, speed: p.sp,
       at: ctx.now, dueAt: ctx.now + WATCH_ASK_MIN * 60000, state: 'asked', day: W.dayKey(ctx.now), decision: '' };
     await patch(ctx, 'watch/' + cid, fields, Object.keys(fields));
@@ -1587,7 +1596,8 @@ export async function watchJob(ctx) {
   await patch(ctx, 'system/itrackInfo', iu, im);
   // 4) the reports: pressed, or not pressed in time
   const due = await query(ctx, 'watch', ['driverId', 'driverName', 'code', 'car', 'state', 'dueAt', 'ackAt', 'lat', 'lng', 'at'], { fieldFilter: { field: { fieldPath: 'state' }, op: 'IN', value: { arrayValue: { values: [{ stringValue: 'asked' }, { stringValue: 'acked' }] } } } }, 20);
-  const top = R.people.filter(x => x.type === 'staff' && x.role === 'chairman').map(x => x.id);
+  if (!due.some(w => w.state === 'acked' || ctx.now >= w.dueAt)) return;   // nobody to tell — the people and phones are not read
+  const R = await recipients(ctx), top = R.people.filter(x => x.type === 'staff' && x.role === 'chairman').map(x => x.id);
   for (const w of due) {
     if (ctx.full) break;
     const late = w.state === 'asked' && ctx.now >= w.dueAt;
@@ -1733,12 +1743,12 @@ export async function run(env, now, f) {
       for (const d of days) if (movedDays.has(d) && plans[d]) await patch(ctx, 'wake/' + d, { rebuildFlight: true }, ['rebuildFlight']);
     } catch (e) { ctx.log.push('flights: ' + e.message); }
   }
-  // 6) trip orders (every 5 minutes): custody, fuel card, maintenance, papers
-  if (FC && !ctx.full && ctx.calls <= REQ_LIMIT - 14 && minute % 5 === 3) {
+  // 6) trip orders (every 15 minutes): custody, fuel card, maintenance, papers
+  if (FC && !ctx.full && ctx.calls <= REQ_LIMIT - 14 && minute % 15 === 3) {
     try { await fleetAlerts(ctx); } catch (e) { ctx.log.push('fleet: ' + e.message); }
   }
-  // 6b) weather warning: from 18:00 the night before (until midnight, so a late start still catches up), 04:00–04:59 the reminder (every 2 minutes until everyone has it)
-  { const h = cairoHour(now); if (!ctx.full && ctx.calls <= REQ_LIMIT - 14 && minute % 2 === 1 && true) { try { await weatherJob(ctx, now, h); } catch (e) { ctx.log.push('weather: ' + e.message); } } }
+  // 6b) weather warning for tomorrow morning: 20:00 – midnight, every 2 minutes until everyone has it
+  { const h = cairoHour(now); if (!ctx.full && ctx.calls <= REQ_LIMIT - 14 && minute % 2 === 1) { try { await weatherJob(ctx, now, h); } catch (e) { ctx.log.push('weather: ' + e.message); } } }
   // 7) keeping 3 months: at night, every 10 minutes until the old months are gone (only if switched on)
   const hr = cairoHour(now);
   if (!ctx.full && ctx.calls <= REQ_LIMIT - 16 && minute % 10 === 7 && hr >= 1 && hr < 5) {
