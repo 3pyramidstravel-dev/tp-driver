@@ -50,6 +50,7 @@ public class AlarmActivity extends Activity {
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
+    Store.p(this).edit().putLong("rangAt", System.currentTimeMillis()).apply();   // (v11) so the cloud ring does not ring on top
     if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true);
       KeyguardManager km = (KeyguardManager) getSystemService(KEYGUARD_SERVICE); if (km != null) km.requestDismissKeyguard(this, null); }
     getWindow().addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD);

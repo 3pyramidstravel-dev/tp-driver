@@ -21,3 +21,4 @@ android {
   buildTypes { release { minifyEnabled false; signingConfig signingConfigs.rel } }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
+dependencies { implementation 'com.google.firebase:firebase-messaging:24.0.3' }

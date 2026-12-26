@@ -37,5 +37,7 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cp android/app/build/outputs/apk/release/app-release.apk TP-Tracker.apk
-          gh release view tracker >/dev/null 2>&1 || gh release create tracker --title "تتبع ثري بيراميدز" --notes "تطبيق تتبع الرحلة للكباتن"
-          gh release upload tracker TP-Tracker.apk --clobber
+          # only main reaches the captains; any other branch goes to a separate test link
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then TAG=tracker; else TAG=tracker-test; fi
+          gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --target "$GITHUB_SHA" --title "تتبع ثري بيراميدز ($TAG)" --notes "تطبيق تتبع الرحلة للكباتن"
+          gh release upload $TAG TP-Tracker.apk --clobber

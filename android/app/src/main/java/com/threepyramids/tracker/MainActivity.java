@@ -22,7 +22,7 @@ import android.widget.TextView;
  * every permission Android insists he gives himself, then reports "ready" back and returns him to work.
  */
 public class MainActivity extends Activity {
-  TextView msg, stepTv; Button go;
+  TextView msg, stepTv; Button go, test;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -36,6 +36,7 @@ public class MainActivity extends Activity {
     GradientDrawable bg = new GradientDrawable(); bg.setColor(Color.parseColor("#6E1A1E")); bg.setCornerRadius(40); go.setBackground(bg);
     go.setOnClickListener(v -> next());
     l.addView(t); l.addView(stepTv); l.addView(msg); l.addView(go);
+    test = new Button(this); test.setText("🔔 جرّب الرنة"); test.setAllCaps(false); test.setTextSize(18); test.setVisibility(android.view.View.GONE); test.setOnClickListener(v -> tryRing()); l.addView(test);
     setContentView(l);
     take(getIntent());
   }
@@ -46,7 +47,9 @@ public class MainActivity extends Activity {
   void take(Intent i) {
     Uri u = i == null ? null : i.getData();
     if (u != null && "setup".equals(u.getHost())) {
-      Store.p(this).edit().putString("uid", n(u.getQueryParameter("uid"))).putString("rt", n(u.getQueryParameter("rt")))
+      // (v11) mode=ring from the Control Tower: a manager's phone needs the ring only. A captain's phone stays a captain's phone.
+      boolean ring = "ring".equals(u.getQueryParameter("mode")), was = Store.ready(this) && !ringOnly(this) && n(u.getQueryParameter("uid")).equals(Store.p(this).getString("uid", ""));
+      Store.p(this).edit().putString("mode", ring && !was ? "ring" : "").putString("uid", n(u.getQueryParameter("uid"))).putString("rt", n(u.getQueryParameter("rt")))
         .putString("key", n(u.getQueryParameter("key"))).putString("pid", n(u.getQueryParameter("pid"))).apply();
       Store.token = ""; Store.tokenExp = 0;
       if (allSet(this)) { linked(); return; }
@@ -59,31 +62,35 @@ public class MainActivity extends Activity {
   static boolean bgLoc(Context c) { return Build.VERSION.SDK_INT < 29 || c.checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED; }
   static boolean notif(Context c) { return Build.VERSION.SDK_INT < 33 || c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED; }
   static boolean batt(Context c) { return Build.VERSION.SDK_INT < 23 || ((PowerManager) c.getSystemService(POWER_SERVICE)).isIgnoringBatteryOptimizations(c.getPackageName()); }
-  static boolean allSet(Context c) { return fine(c) && bgLoc(c) && notif(c) && batt(c); }
+  static boolean ringOnly(Context c) { return "ring".equals(Store.p(c).getString("mode", "")); }
+  static boolean needLoc(Context c) { return !ringOnly(c); }
+  static boolean allSet(Context c) { return (!needLoc(c) || (fine(c) && bgLoc(c))) && notif(c) && batt(c); }
 
   void show() {
     if (msg == null) return;
-    int step = !fine(this) ? 1 : !bgLoc(this) ? 2 : !notif(this) ? 3 : !batt(this) ? 4 : 5;
-    stepTv.setText(step < 5 ? "خطوة " + step + " من 4" : "");
+    int step = needLoc(this) && !fine(this) ? 1 : needLoc(this) && !bgLoc(this) ? 2 : !notif(this) ? 3 : !batt(this) ? 4 : 5;
+    stepTv.setText(step >= 5 ? "" : needLoc(this) ? "خطوة " + step + " من 4" : "خطوة " + (step - 2) + " من 2");
+    test.setVisibility(step >= 5 && Store.ready(this) ? android.view.View.VISIBLE : android.view.View.GONE);
     switch (step) {
       case 1: msg.setText("اضغط الزرار واختار «أثناء استخدام التطبيق»"); go.setText("١ — اسمح بالموقع"); break;
       case 2: msg.setText("هتفتح صفحة الموقع:\nاختار «السماح طوال الوقت»\nوبعدين ارجع بالسهم"); go.setText("٢ — السماح طوال الوقت"); break;
-      case 3: msg.setText("اضغط «سماح» علشان يظهر إشعار الرحلة"); go.setText("٣ — اسمح بالإشعارات"); break;
-      case 4: msg.setText("اضغط «سماح» علشان الموبايل مايقفلش التتبع"); go.setText("٤ — شغّل في الخلفية"); break;
+      case 3: msg.setText(needLoc(this) ? "اضغط «سماح» علشان يظهر إشعار الرحلة" : "اضغط «سماح» علشان التنبيهات ترن"); go.setText("اسمح بالإشعارات"); break;
+      case 4: msg.setText(needLoc(this) ? "اضغط «سماح» علشان الموبايل مايقفلش التتبع" : "اضغط «سماح» علشان الرنة توصل والموبايل مقفول"); go.setText("شغّل في الخلفية"); break;
       default:
         Store.schedule(this);
-        if (Store.ready(this)) { msg.setText("✅ تمام — التتبع جاهز\nبيشتغل لوحده مع كل رحلة ويقفل لوحده في آخرها"); go.setText("ارجع لتطبيق الشغل"); linked(); }
+        if (Store.ready(this) && ringOnly(this)) { msg.setText("✅ تمام — التنبيهات العاجلة هترن هنا\nدوس «جرّب الرنة» واقفل الشاشة"); go.setText("ارجع للوحة التحكم"); linked(); }
+        else if (Store.ready(this)) { msg.setText("✅ تمام — التتبع جاهز\nبيشتغل لوحده مع كل رحلة ويقفل لوحده في آخرها"); go.setText("ارجع لتطبيق الشغل"); linked(); }
         else { msg.setText("✅ الصلاحيات تمام\nفاضل ضغطة واحدة في تطبيق الشغل…"); go.setText("افتح تطبيق الشغل"); msg.postDelayed(this::openWork, 1200); }
     }
   }
 
   void next() {
-    if (!fine(this)) {
+    if (needLoc(this) && !fine(this)) {
       String[] p = Build.VERSION.SDK_INT >= 33
         ? new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}
         : new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION};
       requestPermissions(p, 1);
-    } else if (!bgLoc(this)) {
+    } else if (needLoc(this) && !bgLoc(this)) {
       // Android opens its own location page for this one; if it refuses (asked too often), open the app's settings
       if (shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_BACKGROUND_LOCATION) || Build.VERSION.SDK_INT < 30 || !Store.p(this).getBoolean("askedBg", false)) {
         Store.p(this).edit().putBoolean("askedBg", true).apply();
@@ -97,16 +104,26 @@ public class MainActivity extends Activity {
     } else openWork();
   }
 
-  /** report "ready" to the captain's app and go back to it */
+  /** report "ready" to the captain's app and go back to it (a manager stays here to try the ring) */
   void linked() {
-    new Thread(() -> Store.report(this, "{\"ok\":true,\"ver\":" + BuildConfigVer.V + ",\"seen\":" + System.currentTimeMillis() + "}")).start();
-    msg.postDelayed(this::openWork, 1200);
+    final Context c = getApplicationContext();
+    new Thread(() -> { Store.report(c, "{\"ok\":true,\"ver\":" + BuildConfigVer.V + ",\"seen\":" + System.currentTimeMillis() + "}"); Ring.register(c); }).start();
+    if (needLoc(this) && getIntent().getData() != null) msg.postDelayed(this::openWork, 1200);
+  }
+  /** (v11) the real road: this phone → the cloud alarm → back to this phone */
+  void tryRing() {
+    test.setEnabled(false); test.setText("بيبعت…");
+    final Context c = getApplicationContext();
+    new Thread(() -> {
+      Ring.register(c); final boolean ok = Ring.registered(c) && Ring.test(c);
+      runOnUiThread(() -> { test.setText(ok ? "اتبعتت ✓ — المفروض يرن خلال ثواني" : "مبعتتش — اتأكد من النت وجرّب تاني"); test.postDelayed(() -> { test.setText("🔔 جرّب الرنة"); test.setEnabled(true); }, 8000); });
+    }).start();
   }
 
   /** back to the work app (it links the tracker with one tap if it isn't yet) */
   void openWork() {
     if (isFinishing()) return;
-    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://3pyramidstravel-dev.github.io/tp-driver/driver/" + (Store.ready(this) ? "" : "?trk=link")))); } catch (Exception ignored) { }
+    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://3pyramidstravel-dev.github.io/tp-driver/" + (ringOnly(this) ? "control/" : "driver/") + (Store.ready(this) ? "" : "?trk=link")))); } catch (Exception ignored) { }
     finish();
   }
 
