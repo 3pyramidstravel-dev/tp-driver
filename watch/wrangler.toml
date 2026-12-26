@@ -1,0 +1,8 @@
+# tp-watch — watches the cloud alarm. GitHub deploys it — see .github/workflows/watch.yml
+name = "tp-watch"
+main = "tp-watch.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[triggers]
+crons = ["*/10 * * * *"]

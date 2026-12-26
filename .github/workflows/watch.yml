@@ -1,0 +1,40 @@
+# Publishes tp-watch (the watcher of the cloud alarm) when it changes on main. tp-alarm is not touched.
+# Uses the secrets already in the repo: FIREBASE_SA, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID.
+name: Deploy watcher
+
+on:
+  push:
+    branches: [main]
+    paths: ['watch/**', '.github/workflows/watch.yml']
+  workflow_dispatch:
+
+concurrency: { group: watch-deploy, cancel-in-progress: false }
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: watch }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Deploy the worker
+        working-directory: watch
+        run: npx --yes wrangler@4 deploy
+      - name: Give it the Firebase key
+        working-directory: watch
+        env: { SA: '${{ secrets.FIREBASE_SA }}' }
+        run: printf '%s' "$SA" | npx --yes wrangler@4 secret put FIREBASE_SA
+      - name: Check it answers
+        run: |
+          for i in 1 2 3 4 5 6; do
+            sleep 10
+            out=$(curl -s https://tp-watch.3pyramidstravel.workers.dev/check || true)
+            echo "$out"
+            if echo "$out" | grep -q '"ok":true'; then exit 0; fi
+          done
+          exit 1
