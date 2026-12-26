@@ -32,6 +32,7 @@ jobs:
           echo "TP_KS_PASS=$PASS" >> $GITHUB_ENV
       - name: Build
         working-directory: android
+        env: { TP_TAG: "${{ github.ref == 'refs/heads/main' && 'tracker' || 'tracker-test' }}" }
         run: gradle --no-daemon assembleRelease
       - name: Publish
         env: { GH_TOKEN: '${{ github.token }}' }
@@ -41,3 +42,5 @@ jobs:
           if [ "$GITHUB_REF" = "refs/heads/main" ]; then TAG=tracker; else TAG=tracker-test; fi
           gh release view $TAG >/dev/null 2>&1 || gh release create $TAG --target "$GITHUB_SHA" --title "تتبع ثري بيراميدز ($TAG)" --notes "تطبيق تتبع الرحلة للكباتن"
           gh release upload $TAG TP-Tracker.apk --clobber
+          echo "$GITHUB_RUN_NUMBER $(sha256sum TP-Tracker.apk | cut -d' ' -f1)" > version.txt   # the installed apps read this
+          gh release upload $TAG version.txt --clobber

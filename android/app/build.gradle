@@ -9,6 +9,7 @@ android {
     targetSdk 34
     versionCode runNo
     versionName "1.${runNo}"
+    resValue "string", "upd_tag", (System.getenv('TP_TAG') ?: 'tracker')   // where this build looks for its updates
   }
   signingConfigs {
     rel {

@@ -22,7 +22,7 @@ import android.widget.TextView;
  * every permission Android insists he gives himself, then reports "ready" back and returns him to work.
  */
 public class MainActivity extends Activity {
-  TextView msg, stepTv; Button go, test;
+  TextView msg, stepTv; Button go, test, upd;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -37,15 +37,19 @@ public class MainActivity extends Activity {
     go.setOnClickListener(v -> next());
     l.addView(t); l.addView(stepTv); l.addView(msg); l.addView(go);
     test = new Button(this); test.setText("🔔 جرّب الرنة"); test.setAllCaps(false); test.setTextSize(18); test.setVisibility(android.view.View.GONE); test.setOnClickListener(v -> tryRing()); l.addView(test);
+    upd = new Button(this); upd.setText("🔄 تحديث البرنامج"); upd.setAllCaps(false); upd.setTextSize(18); upd.setVisibility(android.view.View.GONE); upd.setOnClickListener(v -> update()); l.addView(upd);
+    TextView ver = new TextView(this); ver.setText("نسخة " + BuildConfigVer.V + "." + Updater.mine(this)); ver.setTextSize(13); ver.setTextColor(Color.GRAY); ver.setGravity(Gravity.CENTER); ver.setPadding(0, 24, 0, 0); l.addView(ver);
     setContentView(l);
     take(getIntent());
   }
 
   @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); setIntent(i); take(i); }
-  @Override protected void onResume() { super.onResume(); show(); }
+  @Override protected void onResume() { super.onResume(); Updater.screen = this; show(); }
+  @Override protected void onPause() { if (Updater.screen == this) Updater.screen = null; super.onPause(); }
 
   void take(Intent i) {
     Uri u = i == null ? null : i.getData();
+    if (u != null && "update".equals(u.getHost())) { setIntent(new Intent(this, MainActivity.class)); show(); update(); return; }   // the "تحديث" button of the work app
     if (u != null && "setup".equals(u.getHost())) {
       // (v11) mode=ring from the Control Tower: a manager's phone needs the ring only. A captain's phone stays a captain's phone.
       boolean ring = "ring".equals(u.getQueryParameter("mode")), was = Store.ready(this) && !ringOnly(this) && n(u.getQueryParameter("uid")).equals(Store.p(this).getString("uid", ""));
@@ -70,6 +74,7 @@ public class MainActivity extends Activity {
     if (msg == null) return;
     int step = needLoc(this) && !fine(this) ? 1 : needLoc(this) && !bgLoc(this) ? 2 : !notif(this) ? 3 : !batt(this) ? 4 : 5;
     stepTv.setText(step >= 5 ? "" : needLoc(this) ? "خطوة " + step + " من 4" : "خطوة " + (step - 2) + " من 2");
+    upd.setVisibility(step >= 5 ? android.view.View.VISIBLE : android.view.View.GONE);
     test.setVisibility(step >= 5 && Store.ready(this) ? android.view.View.VISIBLE : android.view.View.GONE);
     switch (step) {
       case 1: msg.setText("اضغط الزرار واختار «أثناء استخدام التطبيق»"); go.setText("١ — اسمح بالموقع"); break;
@@ -110,6 +115,20 @@ public class MainActivity extends Activity {
     new Thread(() -> { Store.report(c, "{\"ok\":true,\"ver\":" + BuildConfigVer.V + ",\"seen\":" + System.currentTimeMillis() + "}"); Ring.register(c); }).start();
     if (needLoc(this) && getIntent().getData() != null) msg.postDelayed(this::openWork, 1200);
   }
+  /** (v12) asks once to be allowed to install its own updates, then updates */
+  void update() {
+    if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls() && !Store.p(this).getBoolean("askedSrc", false)) {
+      Store.p(this).edit().putBoolean("askedSrc", true).apply();
+      android.widget.Toast.makeText(this, "شغّل «السماح من هذا المصدر» وارجع — مرة واحدة بس", android.widget.Toast.LENGTH_LONG).show();
+      try { afterSrc = true; startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())), 9); return; } catch (Exception ignored) { afterSrc = false; }
+    }
+    updSay("بيحدّث…"); upd.setEnabled(false);
+    final Context c = getApplicationContext();
+    new Thread(() -> { final String r = Updater.run(c); runOnUiThread(() -> updSay("same".equals(r) ? "✓ معاك آخر نسخة" : "new".equals(r) ? "بيتسطّب…" : "busy".equals(r) ? "بيحدّث…" : "مقدرتش أحدّث — اتأكد من النت")); }).start();
+  }
+  boolean afterSrc = false;
+  @Override protected void onActivityResult(int q, int r, Intent d) { super.onActivityResult(q, r, d); if (q == 9 && afterSrc) { afterSrc = false; update(); } }
+  void updSay(String s) { upd.setText(s); upd.postDelayed(() -> { upd.setText("🔄 تحديث البرنامج"); upd.setEnabled(true); }, 9000); }
   /** (v11) the real road: this phone → the cloud alarm → back to this phone */
   void tryRing() {
     test.setEnabled(false); test.setText("بيبعت…");

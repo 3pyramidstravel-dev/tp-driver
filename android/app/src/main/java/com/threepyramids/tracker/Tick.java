@@ -8,6 +8,7 @@ import android.content.Intent;
 public class Tick extends BroadcastReceiver {
   @Override public void onReceive(Context c, Intent i) {
     if ("ringstop".equals(i == null ? null : i.getAction())) { Ring.stop(c); return; }
+    if (i != null && Intent.ACTION_MY_PACKAGE_REPLACED.equals(i.getAction())) Updater.note(c, "برنامج التتبع اتحدّث ✓", "مش محتاج تعمل حاجة", null);
     Store.schedule(c);
     if (!Store.ready(c)) return;
     final PendingResult pr = goAsync();
@@ -24,6 +25,7 @@ public class Tick extends BroadcastReceiver {
         if (ok && !TrackService.running && !Store.wanted(c).isEmpty()) Store.startTracking(c);
         Ring.register(c);
       } finally { pr.finish(); }
+      try { Updater.auto(c); } catch (Exception ignored) { }   // (v12) after the work of the tick
     }).start();
   }
 }
