@@ -24,8 +24,7 @@ public class Tick extends BroadcastReceiver {
         Perms.readSpeed(c);   // (v10) the speeding limit / on-off from the Control Tower   // (v8) the phone's real settings
         if (ok && !TrackService.running && !Store.wanted(c).isEmpty()) Store.startTracking(c);
         Ring.register(c);
-      } finally { pr.finish(); }
-      try { Updater.auto(c); } catch (Exception ignored) { }   // (v12) after the work of the tick
+      } finally { pr.finish(); try { Updater.auto(c); } catch (Exception ignored) { } }   // (v12) after the work of the tick — managers' phones too
     }).start();
   }
 }
