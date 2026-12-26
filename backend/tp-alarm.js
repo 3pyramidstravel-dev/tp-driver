@@ -770,15 +770,36 @@ const LOUD = new Set(['wake', 'sup', 'mgmt', 'mission', 'noack', 'night', 'watch
 let ntfyCache = null;
 async function ntfyMap(ctx) {
   if (ctx.ntfy) return ctx.ntfy;
-  if (ntfyCache && ctx.now - ntfyCache.at < 10 * 60000) return (ctx.ntfy = ntfyCache.map);
-  const map = {};
+  if (ntfyCache && ctx.now - ntfyCache.at < 10 * 60000) { ctx.rings = ntfyCache.rings; return (ctx.ntfy = ntfyCache.map); }
+  const map = {}, rings = {};
   try {
-    const subs = await query(ctx, 'ntfy', ['topic']);
+    const subs = await query(ctx, 'ntfy', ['topic']), own = await query(ctx, 'ring', ['pid', 'fcm']);
     const topicOf = {}; subs.forEach(s => { if (typeof s.topic === 'string' && /^tp-[A-Za-z0-9]{20,40}$/.test(s.topic)) topicOf[s.id] = s.topic; });
-    if (Object.keys(topicOf).length) (await query(ctx, 'devices', ['personId', 'fcm', 'active'])).forEach(d => { if (d.fcm && d.active === true && topicOf[d.personId]) map[d.fcm] = topicOf[d.personId]; });
+    if (Object.keys(topicOf).length || own.length) {
+      const devs = (await query(ctx, 'devices', ['personId', 'fcm', 'active'])).filter(d => d.active === true);
+      const ringOf = {}; own.forEach(x => { if (x.fcm && devs.some(d => d.id === x.id && d.personId === x.pid)) (ringOf[x.pid] = ringOf[x.pid] || []).push(x.fcm); });
+      devs.forEach(d => { if (!d.fcm) return; if (topicOf[d.personId]) map[d.fcm] = topicOf[d.personId]; if (ringOf[d.personId]) rings[d.fcm] = ringOf[d.personId]; });
+    }
   } catch (e) { ctx.log.push('ntfy list: ' + e.message); }
-  ntfyCache = { at: ctx.now, map };
+  ntfyCache = { at: ctx.now, map, rings };
+  ctx.rings = rings;
   return (ctx.ntfy = map);
+}
+/* (26 Dec) our own ring (tracker v11): ring/{device uid} = { pid, fcm, ver, at }, written by the phone itself. A data message —
+   the tracker shows it full screen and rings 2 minutes at most. ntfy stays beside it until every phone is on v11. */
+async function ringPhone(ctx, token, m) {
+  const r = await api(ctx, `https://fcm.googleapis.com/v1/projects/${PROJECT}/messages:send`, { method: 'POST', body: JSON.stringify({ message: { token,
+    data: { ring: '1', type: String(m.type || ''), title: String(m.title || ''), body: String(m.body || ''), link: String(m.link || ''), day: String(m.day || '') },
+    android: { priority: 'HIGH', ttl: Math.min(Number(m.ttl) || 600, 600) + 's' } } }) });
+  return r;
+}
+async function ringSend(ctx, tokens, m) {
+  if (!LOUD.has(m.type) || !(tokens || []).length) return;
+  await ntfyMap(ctx);
+  for (const token of new Set(tokens.flatMap(t => (ctx.rings || {})[t] || []))) {
+    if (ctx.calls + 1 > REQ_LIMIT - RESERVE) { ctx.log.push('ring: request budget reached'); return; }
+    try { const r = await ringPhone(ctx, token, m); if (!r.ok) ctx.log.push('ring ' + r.status); else ctx.pushed.push({ type: m.type + '/ring', pid: m.pid }); } catch (e) { ctx.log.push('ring error ' + e.message); }
+  }
 }
 async function ntfySend(ctx, tokens, m) {
   if (!LOUD.has(m.type) || !(tokens || []).length) return;
@@ -808,6 +829,7 @@ async function push(ctx, tokens, m) {
       else ctx.pushed.push({ type: m.type, pid: m.pid, to: String(token).slice(0, 8) + '…' });   // never the whole token in the logs
     } catch (e) { ctx.log.push('fcm error ' + e.message); }
   }
+  await ringSend(ctx, list, m);
   await ntfySend(ctx, list, m);
   return true;
 }
@@ -1323,6 +1345,22 @@ export async function karim(req, env, f, nowMs) {
   } catch (e) { return out({ error: 'gemini unreachable' }, 502); }
 }
 
+/** POST /ringtest from the tracker app ("جرّب الرنة"): rings the caller's own phone — the same road as the real alerts. */
+const perUidT = new Map();
+export async function ringTest(req, env, f, nowMs) {
+  const out = (o, st) => new Response(JSON.stringify(o), { status: st || 200, headers: { 'content-type': 'application/json; charset=utf-8' } });
+  if (req.method !== 'POST') return out({ error: 'POST only' }, 405);
+  const ctx = { env, now: nowMs || Date.now(), reads: 0, writes: 0, sent: 0, calls: 0, full: false, log: [], pushed: [] };
+  ctx.f = (u, o) => { ctx.calls++; return f ? f(u, o) : fetch(u, o); };
+  let uid;
+  try { uid = await verifyIdToken(ctx, (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')); } catch (e) { return out({ error: 'sign in first' }, 401); }
+  const hist = (perUidT.get(uid) || []).filter(t => ctx.now - t < 60000); if (hist.length >= 4) return out({ error: 'too many — wait a minute' }, 429); hist.push(ctx.now); perUidT.set(uid, hist);
+  const dev = await getDoc(ctx, 'devices/' + uid).catch(() => null), own = await getDoc(ctx, 'ring/' + uid).catch(() => null);
+  if (!dev || dev.active !== true || !own || !own.fcm || own.pid !== dev.personId) return out({ error: 'not allowed' }, 403);
+  const r = await ringPhone(ctx, own.fcm, { type: 'test', title: 'تجربة الرنة', body: 'لو سامعها والشاشة نورت يبقى كله تمام ✓', link: SITE + (dev.kind === 'driver' ? 'driver/' : 'control/'), ttl: 60 });
+  return r.ok ? out({ ok: true }) : out({ error: 'send ' + r.status }, 502);
+}
+
 /* ---------------- a new trip: tell the driver's phone right away ---------------- */
 const perUidN = new Map();
 /** POST /notify {id} from the Control Tower (missions.manage) after saving a trip → a push to the driver's phones. */
@@ -1786,6 +1824,7 @@ export default {
     if (url.pathname === '/names') return namesEn(req, env);
     if (url.pathname === '/karim') return karim(req, env);
     if (url.pathname === '/notify') return notifyMission(req, env);
+    if (url.pathname === '/ringtest') return ringTest(req, env);
     if (url.pathname === '/resolve') return resolveMap(req, env);
     if (url.pathname === '/check') {
       try {
