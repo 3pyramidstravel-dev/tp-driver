@@ -1345,7 +1345,7 @@
     g.querySelector('#tpGateGo').href = setupLink();
   }
   /** (20 Dec) tracker v5 reports speeding itself — an old tracker gets a one-tap update banner until updated */
-  const TRK_MIN = 10;   // raise it with every tracker release (BuildConfigVer.V): older phones get the "حدّث" banner
+  const TRK_MIN = 7;   // goes up once — with the tracker that updates itself (v12); until then nobody is asked to install a file
   function trkUpdate() {
     let b = document.getElementById('tpTrkUp');
     if (!trk || !trk.ok || !trk.ver || trk.ver >= TRK_MIN) { if (b) b.remove(); return; }
